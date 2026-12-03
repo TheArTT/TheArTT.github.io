@@ -101,3 +101,7 @@ Fonts: Archivo and Space Mono (SIL Open Font License), self-hosted in `fonts/`.
 ## Performance
 - **Settings → Graphics quality:** Low turns shadows off and lowers resolution. Medium is the default. High sharpens shadows and resolution.
 - **Settings → Show FPS:** shows frame rate and the worst frame time.
+
+## Credits
+
+Built by Abdullah Saeed with [Claude](https://claude.ai) (Anthropic) as an AI pair programmer. Commits written together carry a `Co-Authored-By: Claude` trailer. The online robustness work (seniority-based host election, multi-network signalling and the MQTT relay fallback) is my own.

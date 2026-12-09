@@ -41,7 +41,9 @@ export class Avatar {
     const character = getCharacter(characterId);
     this.character = character.id;
     this.color = color;
-    const suit = mat(character.suit), plate = mat(color), dark = mat('#14161b'), visor = mat('#0b0c10', color), joint = mat('#4b5262');
+    const suit = mat(character.suit), kit = mat(character.gear), cloth = mat(character.cloth);
+    const plate = mat(color), trim = mat(character.accent), dark = mat('#14161b');
+    const visor = mat('#0b0c10', color), joint = mat('#4b5262');
     this.root = new THREE.Group();
     this.body = group(this.root);                        // falls over on death
     this.hips = group(this.body, 0, 0.9, 0);
@@ -51,21 +53,43 @@ export class Avatar {
     for (const sx of [-1, 1]) {
       const th = group(this.hips, sx * 0.13, -0.04, 0);
       box(th, 0.17, 0.43, 0.2, suit, 0, -0.2, 0);
-      box(th, 0.18, 0.14, 0.21, plate, 0, -0.12, -0.005);
+      box(th, 0.2, 0.15, 0.22, kit, 0, -0.12, -0.005);
+      box(th, 0.12, 0.075, 0.035, trim, 0, -0.12, -0.125);
       const kn = group(th, 0, -0.41, 0);
       box(kn, 0.12, 0.1, 0.12, joint, 0, 0, 0);
       box(kn, 0.15, 0.38, 0.17, suit, 0, -0.2, 0);
-      box(kn, 0.16, 0.12, 0.05, plate, 0, -0.1, -0.09);
-      box(kn, 0.17, 0.08, 0.28, dark, 0, -0.42, -0.05);
+      box(kn, 0.19, 0.15, 0.07, kit, 0, -0.1, -0.105);
+      box(kn, 0.12, 0.045, 0.035, trim, 0, -0.1, -0.15);
+      box(kn, 0.19, 0.09, 0.31, dark, 0, -0.41, -0.055);
+      box(kn, 0.2, 0.11, 0.13, cloth, 0, -0.31, 0.015);
       this.legs.push({ th, kn });
     }
     // torso
     this.torso = group(this.hips, 0, 0.08, 0);
     box(this.torso, 0.5, 0.48, 0.3, suit, 0, 0.26, 0);
-    box(this.torso, 0.46, 0.3, 0.06, plate, 0, 0.32, -0.16);      // chest plate
-    box(this.torso, 0.34, 0.36, 0.14, dark, 0, 0.28, 0.21);       // backpack
-    box(this.torso, 0.08, 0.2, 0.06, plate, 0.1, 0.32, 0.29);     // pack light
-    for (const sx of [-1, 1]) box(this.torso, 0.16, 0.1, 0.32, plate, sx * 0.3, 0.48, 0); // shoulder pads
+    // Modern plate carrier, layered webbing, rifle magazines and radio pack.
+    box(this.torso, 0.54, 0.38, 0.34, kit, 0, 0.27, -0.005);
+    box(this.torso, 0.42, 0.28, 0.07, plate, 0, 0.31, -0.195);
+    box(this.torso, 0.45, 0.045, 0.035, cloth, 0, 0.48, -0.205);
+    for (const x of [-0.2, 0.2]) {
+      box(this.torso, 0.085, 0.32, 0.045, cloth, x, 0.43, -0.2);
+      box(this.torso, 0.09, 0.34, 0.04, cloth, x, 0.43, 0.18);
+    }
+    for (const x of [-0.165, -0.055, 0.055, 0.165]) {
+      box(this.torso, 0.09, 0.115, 0.085, cloth, x, 0.105, -0.22);
+      box(this.torso, 0.075, 0.025, 0.02, trim, x, 0.12, -0.269);
+    }
+    box(this.torso, 0.55, 0.095, 0.34, dark, 0, 0.035, -0.015);
+    box(this.torso, 0.16, 0.13, 0.12, kit, 0.28, 0.13, -0.01);
+    box(this.torso, 0.1, 0.18, 0.08, cloth, -0.29, 0.2, 0.02);
+    box(this.torso, 0.34, 0.38, 0.17, dark, 0, 0.28, 0.22);
+    box(this.torso, 0.31, 0.12, 0.19, kit, 0, 0.49, 0.23);
+    box(this.torso, 0.1, 0.17, 0.07, trim, 0.1, 0.32, 0.315);
+    box(this.torso, 0.025, 0.33, 0.025, dark, -0.12, 0.67, 0.25);
+    for (const sx of [-1, 1]) {
+      box(this.torso, 0.18, 0.13, 0.33, kit, sx * 0.3, 0.48, 0);
+      box(this.torso, 0.12, 0.045, 0.035, trim, sx * 0.3, 0.48, -0.17);
+    }
     this.head = group(this.torso, 0, 0.52, 0);
     box(this.head, 0.12, 0.08, 0.12, joint, 0, 0.03, 0);
     box(this.head, 0.36, 0.32, 0.36, suit, 0, 0.2, 0);
@@ -95,6 +119,16 @@ export class Avatar {
         box(this.head, 0.38, 0.06, 0.38, plate, 0, 0.37, 0);
         box(this.head, 0.04, 0.16, 0.04, plate, 0.13, 0.46, 0.06);
     }
+    // Ballistic helmet rails, ear protection, face covering and front mount.
+    for (const x of [-0.2, 0.2]) {
+      box(this.head, 0.075, 0.12, 0.16, kit, x, 0.17, 0.02);
+      box(this.head, 0.035, 0.055, 0.065, trim, x * 1.12, 0.17, 0.02);
+    }
+    box(this.head, 0.24, 0.075, 0.055, cloth, 0, 0.08, -0.19);
+    for (const x of [-0.075, 0, 0.075]) box(this.head, 0.025, 0.018, 0.012, dark, x, 0.085, -0.222);
+    box(this.head, 0.095, 0.08, 0.085, kit, 0, 0.37, -0.02);
+    box(this.head, 0.07, 0.045, 0.075, trim, 0, 0.385, -0.075);
+    for (const x of [-0.17, 0.17]) box(this.head, 0.035, 0.035, 0.19, dark, x, 0.31, 0.015);
     // arms (shoulder -> elbow), posed to hold the weapon
     this.arms = [];
     for (const sx of [-1, 1]) {
@@ -103,7 +137,8 @@ export class Avatar {
       const el = group(sh, 0, -0.29, 0);
       box(el, 0.12, 0.28, 0.12, suit, 0, -0.13, 0);
       box(el, 0.14, 0.1, 0.14, plate, 0, -0.06, 0);
-      box(el, 0.11, 0.1, 0.12, dark, 0, -0.29, 0);
+      box(el, 0.13, 0.12, 0.13, kit, 0, -0.29, 0);
+      box(el, 0.14, 0.11, 0.17, dark, 0, -0.39, -0.035);
       this.arms.push({ sh, el });
     }
     // weapon pivot at chest

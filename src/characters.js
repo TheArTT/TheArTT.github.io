@@ -1,8 +1,8 @@
 export const CHARACTERS = [
-  { id: 'hopper', name: 'Hopper', detail: 'Classic helmet and antenna.', accent: '#3ec1ff', suit: '#2a2f3a' },
-  { id: 'rivet', name: 'Rivet', detail: 'Industrial shell and reinforced shoulders.', accent: '#ff9c55', suit: '#4d3025' },
-  { id: 'glitch', name: 'Glitch', detail: 'Split visor and twin signal fins.', accent: '#c097ff', suit: '#302749' },
-  { id: 'moss', name: 'Moss', detail: 'Field hood and layered chest armor.', accent: '#a2de79', suit: '#344634' },
+  { id: 'hopper', name: 'Hopper', detail: 'Light plate carrier, radio pack and blue team accents.', accent: '#3ec1ff', suit: '#333a43', gear: '#252d36', cloth: '#777d80' },
+  { id: 'rivet', name: 'Rivet', detail: 'Heavy helmet, reinforced armor and sand colored webbing.', accent: '#ff9c55', suit: '#514239', gear: '#37302b', cloth: '#97866e' },
+  { id: 'glitch', name: 'Glitch', detail: 'Recon optics, twin comms fins and violet trim.', accent: '#c097ff', suit: '#37384a', gear: '#282b3a', cloth: '#78788c' },
+  { id: 'moss', name: 'Moss', detail: 'Field hood, utility pouches and olive armor.', accent: '#a2de79', suit: '#46503d', gear: '#30392d', cloth: '#78805c' },
 ];
 
 export function getCharacter(id) {

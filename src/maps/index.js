@@ -4,10 +4,11 @@ import * as sunstone from './sunstone.js';
 import * as drill from './drill.js';
 import * as saltworks from './saltworks.js';
 import * as glasshouse from './glasshouse.js';
+import * as switchyard from './switchyard.js';
 import { STAIR_LOG } from '../mapkit.js';
 
-export const MAPS = { maple, sunstone, drill, saltworks, glasshouse };
-export const MAP_LIST = [maple.info, sunstone.info, drill.info, saltworks.info, glasshouse.info];
+export const MAPS = { maple, sunstone, drill, saltworks, glasshouse, switchyard };
+export const MAP_LIST = Object.values(MAPS).map(map => map.info);
 
 export function buildMap(id, world, scene) {
   const m = MAPS[id] || MAPS.maple;
@@ -19,4 +20,4 @@ export function buildMap(id, world, scene) {
 }
 
 // maps that have plant sites (the first is the default for plant & defuse)
-export const PLANT_MAPS = ['saltworks', 'sunstone'];
+export const PLANT_MAPS = ['saltworks', 'sunstone', 'switchyard'];

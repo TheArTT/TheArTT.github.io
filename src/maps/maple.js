@@ -231,6 +231,58 @@ export function build(world, scene) {
     K.car([39, 0, -16], [41.1, 1.55, -11.8], 'z', rot === 0 ? 'carBlue' : 'carYellow');
   }
   B.rot = 0;
+  // Six-storey house beside the east court, with stairs along alternating walls.
+  const houseNodes = { house_path: [29, 0, 40.5] };
+  const houseLinks = [['house_path', 'house_floor_0']];
+  const houseWall = 0.3, storeyHeight = 3.2;
+  const west = 32, east = 45, north = 36, south = 45;
+  const stairWest = 35, stairEast = 42, stairWidth = 1.65;
+  const stairZ = floor => floor % 2 === 0 ? north + houseWall : south - houseWall - stairWidth;
+  B.visual([28, 0, 39.5], [west, 0.02, 41.5], 'concrete');
+  for (let floor = 0; floor < 6; floor++) {
+    const y = floor * storeyHeight, ceiling = (floor + 1) * storeyHeight;
+    const windows = [[37, 39, y + 1, y + 2.45], [40, 42, y + 1, y + 2.45]];
+    const endWindows = [[39.5, 41.5, y + 1, y + 2.45]];
+    const entry = floor === 0 ? [[39.5, 41.5, y, y + 2.45]] : endWindows;
+    const siding = floor === 0 ? 'brick' : 'sidingB';
+    wall('x', north, north + houseWall, west, east, y, ceiling, windows, siding);
+    wall('x', south - houseWall, south, west, east, y, ceiling, windows, siding);
+    wall('z', west, west + houseWall, north + houseWall, south - houseWall, y, ceiling, entry, siding);
+    wall('z', east - houseWall, east, north + houseWall, south - houseWall, y, ceiling, endWindows, siding);
+    houseNodes[`house_floor_${floor}`] = [38.5, y, 40.5];
+
+    if (floor === 5) {
+      B.box([west - 0.25, ceiling, north - 0.25], [east + 0.25, ceiling + 0.28, south + 0.25], 'roof');
+      break;
+    }
+
+    const z = stairZ(floor), northFlight = floor % 2 === 0;
+    const start = northFlight ? stairWest : stairEast;
+    const end = northFlight ? stairEast : stairWest;
+    stairs(start, z, stairWidth, northFlight ? '+x' : '-x', 10, storeyHeight / 10, 0.7, y, 'wood');
+
+    // End landings span the house. The middle slab leaves the incoming flight open.
+    const innerNorth = north + houseWall, innerSouth = south - houseWall;
+    const slabNorth = northFlight ? z + stairWidth : innerNorth;
+    const slabSouth = northFlight ? innerSouth : z;
+    B.box([west + houseWall, ceiling - 0.2, innerNorth], [stairWest, ceiling, innerSouth], 'wood');
+    B.box([stairEast, ceiling - 0.2, innerNorth], [east - houseWall, ceiling, innerSouth], 'wood');
+    B.box([stairWest, ceiling - 0.2, slabNorth], [stairEast, ceiling, slabSouth], 'wood');
+    const railZ = northFlight ? slabNorth : slabSouth - 0.12;
+    B.box([stairWest, ceiling, railZ], [stairEast, ceiling + 0.95, railZ + 0.12], 'trim');
+
+    const before = northFlight ? -1 : 1;
+    const bottom = `house_stair_${floor}_bottom`, mid = `house_stair_${floor}_mid`, top = `house_stair_${floor}_top`;
+    const midpoint = start + (end - start) * 0.54;
+    houseNodes[bottom] = [start + before, y, z + stairWidth / 2];
+    houseNodes[mid] = [midpoint, y + storeyHeight * 0.6, z + stairWidth / 2];
+    houseNodes[top] = [end - before, ceiling, z + stairWidth / 2];
+    const lowerLanding = `house_landing_${floor}_start`, upperLanding = `house_landing_${floor + 1}_end`;
+    houseNodes[lowerLanding] = [start + before, y, 40.5];
+    houseNodes[upperLanding] = [end - before, ceiling, 40.5];
+    houseLinks.push([`house_floor_${floor}`, lowerLanding], [lowerLanding, bottom], [bottom, mid],
+      [mid, top], [top, upperLanding], [upperLanding, `house_floor_${floor + 1}`]);
+  }
   K.scenery({ ix: 51, iz: 58, bodies: ['farHouse', 'sidingA', 'sidingB'], roof: 'farRoof', seed: 11 });
   const afkSpawns = K.afkBox(60);
   const { group, padRings } = K.finalize(scene, { hill: '#86ad6f' });
@@ -267,11 +319,11 @@ export function build(world, scene) {
       a_up_hall: [1, F2, -17], a_up_front: [0, F2, -12.5], a_up_east: [4.5, F2, -17.5], a_up_west: [-4, F2, -13.5],
       a_roof: [0, ROOF, -15.5], a_pad: [0, 0.35, -23.2],
     },
-    centre: { c_0: [0, 0, 0], c_aw: [-2.85, 0, 0.93], c_ae: [2.85, 0, -0.93], c_w: [-20, 0, 0], c_e: [20, 0, 0], c_w2: [-10, 0, 0.6], c_e2: [10, 0, -0.6] },
-    links: [['a_tr_rear', 'a_tr_in'], ['a_tr_in2', 'a_tr_door'], ['a_stair_b', 'a_stair_m'], ['a_stair_m', 'a_stair_t'], ['a_stair_t', 'a_up_hall'], ['a_h_liv', 'a_stair_b'],
+    centre: { ...houseNodes, c_0: [0, 0, 0], c_aw: [-2.85, 0, 0.93], c_ae: [2.85, 0, -0.93], c_w: [-20, 0, 0], c_e: [20, 0, 0], c_w2: [-10, 0, 0.6], c_e2: [10, 0, -0.6] },
+    links: [...houseLinks, ['a_tr_rear', 'a_tr_in'], ['a_tr_in2', 'a_tr_door'], ['a_stair_b', 'a_stair_m'], ['a_stair_m', 'a_stair_t'], ['a_stair_t', 'a_up_hall'], ['a_h_liv', 'a_stair_b'],
       ['a_porch', 'a_h_door'], ['a_walk', 'a_porch'], ['a_h_side_in', 'a_h_side_out'], ['a_h_back_in', 'a_h_back_out'], ['a_sw2', 'a_walk']],
     oneWay: [['a_pad', 'a_roof'], ['a_roof', 'a_by2'], ['a_by2', 'a_pad'], ['a_by3', 'a_pad']],
-    noAuto: ['pad', 'roof'],
+    noAuto: ['pad', 'roof', 'house_stair_', 'house_landing_'],
   });
 
   return {

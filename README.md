@@ -105,4 +105,9 @@ Fonts: Archivo and Space Mono (SIL Open Font License), self-hosted in `fonts/`.
 
 ## Credits
 
-Built by Abdullah Saeed with [Claude](https://claude.ai) (Anthropic) as an AI pair programmer. Commits written together carry a `Co-Authored-By: Claude` trailer. The online robustness work (seniority-based host election, multi-network signalling and the MQTT relay fallback) is my own.
+Built by Abdullah Saeed with AI assistance from Anthropic’s Claude and Claude Code and OpenAI’s ChatGPT and Codex.
+
+- **Anthropic Claude and Claude Code** helped with pair programming. Commits written with Claude carry a `Co-Authored-By: Claude` trailer. [Claude](https://claude.ai)
+- **OpenAI ChatGPT and Codex** were used to help develop and improve HopTown. Codex also helped review and update this README.
+
+Abdullah developed the online robustness features, including seniority-based host election, multi-network signalling, and the MQTT relay fallback.

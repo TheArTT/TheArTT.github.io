@@ -3,10 +3,11 @@ import * as maple from './maple.js';
 import * as sunstone from './sunstone.js';
 import * as drill from './drill.js';
 import * as saltworks from './saltworks.js';
+import * as glasshouse from './glasshouse.js';
 import { STAIR_LOG } from '../mapkit.js';
 
-export const MAPS = { maple, sunstone, drill, saltworks };
-export const MAP_LIST = [maple.info, sunstone.info, drill.info, saltworks.info];
+export const MAPS = { maple, sunstone, drill, saltworks, glasshouse };
+export const MAP_LIST = [maple.info, sunstone.info, drill.info, saltworks.info, glasshouse.info];
 
 export function buildMap(id, world, scene) {
   const m = MAPS[id] || MAPS.maple;

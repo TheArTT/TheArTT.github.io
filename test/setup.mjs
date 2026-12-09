@@ -93,7 +93,7 @@ try {
   await mobile.tap('#mode-seg [data-m="plant"]');
   await mobile.waitForSelector('#map-sel [data-map="saltworks"][aria-pressed="true"], #map-sel [data-map="sunstone"][aria-pressed="true"]');
   assert.equal(await mobile.$eval('.win', element => getComputedStyle(element).animationName), 'none');
-  await mobile.tap('#play-online');
+  await mobile.tap('#create-room');
   await mobile.waitForFunction(() => Boolean(window.__hoptown.game?.roomCode));
   const room = await mobile.evaluate(() => window.__hoptown.game.roomCode);
   assert.equal(await mobile.evaluate(() => new URL(location.href).searchParams.get('room')), room);
@@ -102,7 +102,12 @@ try {
   guest.on('pageerror', error => errors.push(error.message));
   await guest.goto(url + '?test&local&nopreview&room=' + encodeURIComponent(room));
   assert.equal(await guest.$eval('#room', input => input.value), room);
-  await guest.click('#play-online');
+  await guest.$eval('#room', input => { input.value = 'MISSINGROOM'; });
+  await guest.click('#join-room');
+  await guest.waitForFunction(() => document.querySelector('#status').textContent.includes('Room MISSINGROOM couldn’t be found'));
+  assert.equal(await guest.evaluate(() => Boolean(window.__hoptown.game)), false);
+  await guest.$eval('#room', (input, code) => { input.value = code; }, room);
+  await guest.click('#join-room');
   await guest.waitForFunction(() => window.__hoptown.game?.net.peerIds().length === 1);
   assert.equal(await guest.evaluate(() => window.__hoptown.game.roomCode), room);
   console.log('Mobile: layout, reduced motion, Plant map compatibility, local room creation and invite join');

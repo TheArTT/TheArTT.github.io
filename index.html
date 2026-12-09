@@ -10,6 +10,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
+<button type="button" id="room-fullscreen" class="btn" hidden>PLAY IN FULLSCREEN</button>
 
 <div id="menu">
   <div class="menu-scenery" aria-hidden="true"><canvas id="menu-backdrop"></canvas></div>
@@ -68,11 +69,14 @@
       <div class="card-head"><h2>Online room</h2></div>
       <div class="field">
         <label class="mono" for="room">ROOM CODE</label>
-        <input id="room" maxlength="12" placeholder="EMPTY = NEW ROOM" autocomplete="off" spellcheck="false">
+        <input id="room" maxlength="12" placeholder="ENTER ROOM CODE" aria-describedby="room-hint status" autocomplete="off" spellcheck="false">
       </div>
-      <p class="mono hint" id="room-hint">Leave the code blank to host a match with your selected map and mode. Share the room link to invite friends.</p>
-      <button id="play-online" class="go">CREATE / JOIN ROOM <span aria-hidden="true">→</span></button>
-      <p id="status" class="mono hint"></p>
+      <p class="mono hint" id="room-hint">Create a room to host with your selected map and mode. Enter a room code to join a friend.</p>
+      <div class="room-actions">
+        <button id="create-room" class="go">CREATE ROOM</button>
+        <button id="join-room" class="go">JOIN ROOM</button>
+      </div>
+      <p id="status" class="mono hint" role="status"></p>
     </section>
 
     <section class="card tabs">

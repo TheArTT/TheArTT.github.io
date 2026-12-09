@@ -5,9 +5,31 @@ import { NET } from './config.js';
 
 function rid() { return Math.random().toString(36).slice(2, 10); }
 
+// A transport peer may also be waiting to join. Only a running game replies to ping.
+export function waitForRoom(net, timeoutMs) {
+  return new Promise(resolve => {
+    const probe = performance.now();
+    const finish = found => {
+      clearTimeout(timeout);
+      clearInterval(interval);
+      unsubscribe();
+      resolve(found);
+    };
+    const unsubscribe = net.on('pong', data => { if (data === probe) finish(true); });
+    const ping = () => net.send('ping', probe);
+    const interval = setInterval(ping, 250);
+    const timeout = setTimeout(() => finish(false), timeoutMs);
+    ping();
+  });
+}
+
 class Emitter {
   constructor() { this.handlers = {}; this.joinFns = []; this.leaveFns = []; }
-  on(type, fn) { (this.handlers[type] || (this.handlers[type] = [])).push(fn); }
+  on(type, fn) {
+    const handlers = this.handlers[type] ||= [];
+    handlers.push(fn);
+    return () => { this.handlers[type] = this.handlers[type].filter(handler => handler !== fn); };
+  }
   onJoin(fn) { this.joinFns.push(fn); }
   onLeave(fn) { this.leaveFns.push(fn); }
   _emit(type, data, from) { const hs = this.handlers[type]; if (hs) for (const h of hs) { try { h(data, from); } catch (e) { console.error(e); } } }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Game } from './game.js';
 import { initAudio, setVolume } from './audio.js';
-import { LocalNet, RtcNet } from './net.js';
+import { LocalNet, RtcNet, waitForRoom } from './net.js';
 import { WEAPONS, PRIMARIES, SECONDARIES, DEFAULT_LOADOUT } from './config.js';
 import { ICONS } from './hud.js';
 import { ACTIONS, RISKY, loadBinds, buildMap, keyName } from './keybinds.js';
@@ -242,6 +242,15 @@ function randRoom() { return Math.random().toString(36).slice(2, 7).toUpperCase(
 async function start(mode) {
   const message = $('setup-status');
   message.textContent = '';
+  const status = $('status');
+  status.textContent = '';
+  const joining = mode === 'join';
+  const code = normRoom($('room').value);
+  if (joining && !code) {
+    status.textContent = 'Enter a room code to join.';
+    $('room').focus();
+    return;
+  }
   if (!renderer) {
     preview.stop();
     try {
@@ -254,18 +263,35 @@ async function start(mode) {
       return;
     }
   }
-  enterLockedFullscreen();
+  if (mode === 'offline') enterLockedFullscreen();
   initAudio(); setVolume(settings.volume);
   const opts = commonOpts();
-  if (mode === 'online') {
-    let room = normRoom($('room').value);
-    if (!room) room = randRoom();
-    $('room').value = room;
-    $('status').textContent = 'Connecting to room ' + room + '…';
-    const net = (params.has('local') ? new LocalNet() : new RtcNet());
+  if (mode !== 'offline') {
+    const room = mode === 'create' ? randRoom() : code || randRoom();
+    status.textContent = joining ? `Looking for room ${room}…` : `Creating room ${room}…`;
+    const local = params.has('local');
+    const net = local ? new LocalNet() : new RtcNet();
     const testNet = params.has('test') ? { relays: params.get('relay') ? [params.get('relay')] : undefined, noP2P: params.has('nop2p') } : {};
-    try { await net.connect(room, { deafMs: +(params.get('deaf') || 0), idPrefix: params.get('idp') || undefined, ...testNet }); }
-    catch (e) { console.error(e); $('status').textContent = 'Could not connect: ' + (e.message || e); startPreview(); return; }
+    const buttons = ['create-room', 'join-room', 'play-bots'].map($);
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      await net.connect(room, { deafMs: +(params.get('deaf') || 0), idPrefix: params.get('idp') || undefined, ...testNet });
+      if (joining && !await waitForRoom(net, local ? 2000 : 10000)) {
+        net.leave();
+        status.textContent = `Room ${room} couldn’t be found. Check the code and make sure your friend has the room open.`;
+        startPreview();
+        return;
+      }
+    } catch (error) {
+      console.error(error);
+      net.leave();
+      status.textContent = 'Could not connect. Check your connection and try again.';
+      startPreview();
+      return;
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+    }
+    $('room').value = room;
     opts.net = net; opts.roomCode = room;
     const url = new URL(location.href); url.searchParams.set('room', room);
     history.replaceState(null, '', url);
@@ -280,10 +306,21 @@ async function start(mode) {
   applyKeyLabels();
   game.onKicked = () => { leaveToMenu('You were removed from the room by the host.'); };
   game.input.lastInput = performance.now();
+  if (opts.roomCode && $('kblock').checked && document.fullscreenEnabled) {
+    const roomGame = game;
+    await enterLockedFullscreen();
+    if (game !== roomGame) return;
+    if (!document.fullscreenElement) {
+      $('room-fullscreen').hidden = false;
+      $('room-fullscreen').focus();
+      return;
+    }
+  }
   lock();
 }
 
 function leaveToMenu(msg = '') {
+  $('room-fullscreen').hidden = true;
   if (game) { game.dispose(); game = null; }
   try { if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); } catch { }
   clearInterval(pauseTimer);
@@ -296,7 +333,13 @@ function leaveToMenu(msg = '') {
 }
 
 $('play-bots').onclick = () => start('offline');
-$('play-online').onclick = () => start('online');
+$('create-room').onclick = () => start('create');
+$('join-room').onclick = () => start('join');
+$('room-fullscreen').onclick = () => {
+  $('room-fullscreen').hidden = true;
+  lock();
+  enterLockedFullscreen();
+};
 $('resume').onclick = () => { $('pause').style.display = 'none'; lock(); };
 $('copy-code').onclick = async () => {
   const code = game && game.roomCode; if (!code) return;
@@ -318,7 +361,7 @@ function lock() {
   try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); if (r && r.catch) r.catch(fallback); } catch { fallback(); }
 }
 canvas.addEventListener('click', () => {
-  if (!game || document.pointerLockElement === canvas || $('pause').style.display === 'flex') return;
+  if (!game || !$('room-fullscreen').hidden || document.pointerLockElement === canvas || $('pause').style.display === 'flex') return;
   if (game.panelOpen) { game.setPanel(null); return; }   // click outside the buy/loadout panel closes it
   lock();
 });

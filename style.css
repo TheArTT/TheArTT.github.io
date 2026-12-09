@@ -566,6 +566,9 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 }
 #menu .go:hover { background: #ffca8d; transform: translateY(-2px); }
 #menu .go:active, #menu .btn:active { transform: translateY(1px); }
+.room-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#menu .room-actions .go { flex: 1 0 auto; width: auto; justify-content: center; }
+#menu .go:disabled { opacity: .6; cursor: wait; transform: none; }
 #menu .online .go { color: var(--accent); background: #33291f; }
 #menu .online .go:hover { background: #4a3825; }
 
@@ -624,3 +627,15 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 @media (prefers-reduced-motion: reduce) {
   #menu *, #menu *::before, #menu *::after { animation: none !important; transition: none !important; }
 }
+
+#room-fullscreen {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  z-index: 20;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  background: var(--grn);
+}
+#room-fullscreen[hidden] { display: none; }

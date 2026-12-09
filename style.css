@@ -13,9 +13,6 @@ button { font: inherit; cursor: pointer; }
 .field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; }
 .field label, .field .lbl { font-size: 11.5px; font-weight: 700; letter-spacing: 1.5px; }
 .field label b, .field .lbl b { background: var(--k); color: var(--y); padding: 0 6px; margin-left: 4px; }
-#swatches { display: flex; gap: 8px; flex-wrap: wrap; }
-.sw { width: 30px; height: 30px; border-radius: 8px; border: var(--bd); box-shadow: 2px 2px 0 var(--k); transition: transform .08s; }
-.sw.on { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--k); outline: 3px solid #fff; outline-offset: -7px; }
 
 .card, .win { background: var(--g0); border: var(--bd); border-radius: 16px; box-shadow: var(--sh); padding: 18px 20px 20px; }
 .solo { grid-area: solo; } .online { grid-area: online; background: var(--g1); } .tabs { grid-area: tabs; background: #fff; }
@@ -549,9 +546,6 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 #menu :is(.mapbtn, .tab, .lo-tile).on, #menu .gear[aria-expanded=true] { border-color: var(--accent); color: var(--accent); background: #33291f; transform: none; }
 #menu .lo-tile svg { fill: currentColor; }
 #menu .lo-btn:hover b, #menu .lo-btn[aria-expanded=true] b { color: var(--accent); background: transparent; }
-#swatches { min-height: 36px; align-items: center; gap: 5px; }
-#menu .sw { width: 23px; height: 23px; border: 1px solid #0008; border-radius: 2px; box-shadow: none; }
-#menu .sw.on { outline: 2px solid white; outline-offset: 1px; transform: none; }
 #menu input[type=range] { height: 6px; margin: 10px 0; background: #35414b; border: 0; border-radius: 2px; }
 #menu input[type=range]::-webkit-slider-thumb { width: 13px; height: 18px; background: var(--accent); border: 0; border-radius: 2px; box-shadow: none; }
 #menu input[type=range]::-moz-range-thumb { width: 13px; height: 18px; background: var(--accent); border: 0; border-radius: 2px; box-shadow: none; }

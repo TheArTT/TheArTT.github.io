@@ -417,6 +417,7 @@ export class ViewModel {
     const key = new THREE.DirectionalLight('#fff4e0', 2.2); key.position.set(1.2, 2, 0.6); this.scene.add(key);
     const rim = new THREE.DirectionalLight('#9fd0ff', 1.0); rim.position.set(-1.5, 0.5, -1); this.scene.add(rim);
     const P = palette(accent);
+    this.accent = accent;
     this.holder = new THREE.Group(); this.scene.add(this.holder);
     this.models = { rifle: buildRifle(P), sniper: buildSniper(P), pistol: buildPistol(P), knife: buildKnife(P), smg: buildSmg(P), shotgun: buildShotgun(P), hcannon: buildHcannon(P), bazooka: buildBazooka(P) };
     for (const k in this.models) {
@@ -452,6 +453,16 @@ export class ViewModel {
     this.brassMat = P.brass; this.shellRedMat = P.shell; this.flashSize = 0.16;
     for (let i = 0; i < 20; i++) { const m = new THREE.Mesh(sg, P.brass); m.visible = false; this.scene.add(m); this.shells.push({ m, v: new THREE.Vector3(), t: 0, spin: 0 }); }
     this.shellIdx = 0;
+  }
+
+  setAccent(accent) {
+    const previous = palette(this.accent);
+    const next = palette(accent);
+    this.scene.traverse(object => {
+      if (object.material === previous.accent) object.material = next.accent;
+      else if (object.material === previous.cuff) object.material = next.cuff;
+    });
+    this.accent = accent;
   }
 
   get busy() { return this.action === 'slash' || this.action === 'quick'; }

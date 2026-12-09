@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Game } from './game.js';
 import { initAudio, setVolume } from './audio.js';
 import { LocalNet, RtcNet } from './net.js';
-import { COLORS, WEAPONS, PRIMARIES, SECONDARIES, DEFAULT_LOADOUT } from './config.js';
+import { WEAPONS, PRIMARIES, SECONDARIES, DEFAULT_LOADOUT } from './config.js';
 import { ICONS } from './hud.js';
 import { ACTIONS, RISKY, loadBinds, buildMap, keyName } from './keybinds.js';
 import { setPanelKey } from './panels.js';
@@ -54,14 +54,6 @@ window.__hoptown = { get game() { return game; } };
 // ---------------------------------------------------------------- menu
 function randName() { return ['Hopper', 'Strafe', 'Glide', 'Swift', 'Flick', 'Dash', 'Zip', 'Vault'][Math.floor(Math.random() * 8)] + Math.floor(Math.random() * 90 + 10); }
 $('name').value = store.get('name', randName());
-let color = store.get('color', COLORS[1]);
-const sw = $('swatches');
-COLORS.forEach(c => {
-  const b = document.createElement('button');
-  b.className = 'sw' + (c === color ? ' on' : ''); b.style.background = c; b.type = 'button';
-  b.onclick = () => { color = c; store.set('color', c); sw.querySelectorAll('.sw').forEach(x => x.classList.remove('on')); b.classList.add('on'); };
-  sw.appendChild(b);
-});
 $('bots').value = store.get('bots', 5); $('bots-val').textContent = $('bots').value;
 $('bots').oninput = () => { $('bots-val').textContent = $('bots').value; };
 let diffIdx = DIFFICULTIES.indexOf(store.get('difficulty', 'medium'));
@@ -241,7 +233,7 @@ function commonOpts() {
   store.set('name', name);
   store.set('bots', +$('bots').value);
   store.set('difficulty', DIFFICULTIES[diffIdx]);
-  return { name, color, settings, bots: +$('bots').value, difficulty: DIFFICULTIES[diffIdx], map: selMap, mode: selMode, rules: rulesFor(selMode), loadout: { ...loadout }, onLoadout: (lo) => setMenuLoadout(lo),
+  return { name, settings, bots: +$('bots').value, difficulty: DIFFICULTIES[diffIdx], map: selMap, mode: selMode, rules: rulesFor(selMode), loadout: { ...loadout }, onLoadout: (lo) => setMenuLoadout(lo),
     panelCursor: (open) => { if (!game || game.forceInput) return; game.cursorFree = open; if (open) { if (document.pointerLockElement) document.exitPointerLock(); } else lock(); } };
 }
 

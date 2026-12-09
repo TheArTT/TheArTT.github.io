@@ -59,14 +59,14 @@ export class Game {
     this.effects = new Effects(this.scene);
     this._applyEnv();
     this._initFlags();
-    this.vm = new ViewModel(opts.color, renderer);
     this.hud = new Hud();
     this.minimap = new Minimap(this);
     this.brk = new Breakables(this, this.map.breakables);
 
     this.plant = MODES[this.mode].plant && this.map.plant ? new PlantMode(this) : null;
     this.panelOpen = null;
-    this.local = this.addPlayer(this.selfId, { name: opts.name, color: opts.color, isLocal: true, owner: this.selfId });
+    this.local = this.addPlayer(this.selfId, { name: opts.name, isLocal: true, owner: this.selfId });
+    this.vm = new ViewModel(this.local.color, renderer);
     if (opts.loadout) this.local.loadout = { primary: PRIMARIES.includes(opts.loadout.primary) ? opts.loadout.primary : 'rifle', secondary: SECONDARIES.includes(opts.loadout.secondary) ? opts.loadout.secondary : 'pistol' };
     if (this.teams && !this.net) this.local.team = 'A';
     this.spawn(this.local);
@@ -158,13 +158,7 @@ export class Game {
     if (!team || p.team === team) return;
     const had = p.team;
     p.team = team;
-    if (p.avatar) {
-      const vis = p.avatar.root.visible;
-      p.avatar.dispose(this.scene);
-      p.avatar = new Avatar(this.displayColor(p), p.name);
-      p.avatar.root.visible = vis;
-      this.scene.add(p.avatar.root);
-    }
+    this._refreshAvatar(p);
     if (p.isLocal && had && this.teams) this.hud.announce(`YOU ARE ${TEAMS[team].name}`, 'Team changed');
     if (this.simulatedHere(p) && had && this.teams && p.alive && !p.afk) this.spawn(p);
   }
@@ -335,7 +329,7 @@ export class Game {
   setTeamNull(p) {
     if (!p.team) return;
     p.team = null;
-    if (p.avatar) { const vis = p.avatar.root.visible; p.avatar.dispose(this.scene); p.avatar = new Avatar(p.color, p.name); p.avatar.root.visible = vis; this.scene.add(p.avatar.root); }
+    this._refreshAvatar(p);
   }
 
   // ---------------------------------------------------------------- scene
@@ -377,7 +371,36 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- players
-  addPlayer(id, { name, color, isBot = false, isLocal = false, owner, team = null }) {
+  _refreshAvatar(p) {
+    if (p.avatar) {
+      const vis = p.avatar.root.visible;
+      p.avatar.dispose(this.scene);
+      p.avatar = new Avatar(this.displayColor(p), p.name);
+      p.avatar.root.visible = vis;
+      this.scene.add(p.avatar.root);
+    }
+  }
+
+  _chooseColor() {
+    const used = new Set([...this.players.values()].map(p => p.color));
+    const available = COLORS.filter(color => !used.has(color));
+    if (available.length) return available[Math.floor(Math.random() * available.length)];
+
+    let color;
+    do {
+      color = '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0');
+    } while (used.has(color));
+    return color;
+  }
+
+  _setPlayerColor(p, color) {
+    if (p.color === color) return;
+    p.color = color;
+    if (p.isLocal) this.vm.setAccent(color);
+    else if (!this.teams || !p.team) this._refreshAvatar(p);
+  }
+
+  addPlayer(id, { name, color = this._chooseColor(), isBot = false, isLocal = false, owner, team = null }) {
     const p = {
       id, name, color, isBot, isLocal, owner, team,
       ms: (isLocal || (isBot && owner === this.selfId)) ? makeMoveState([0, 0, 0]) : null,
@@ -461,8 +484,7 @@ export class Game {
       const used = new Set([...this.players.values()].map(p => p.name));
       let name = BOT_NAMES.find(x => !used.has(x)) || 'Bot' + n;
       const id = this.selfId + ':b' + Math.random().toString(36).slice(2, 6);
-      const color = COLORS[(n + 1) % COLORS.length];
-      const p = this.addPlayer(id, { name, color, isBot: true, owner: this.selfId, team: this.teams ? this._pickTeam() : null });
+      const p = this.addPlayer(id, { name, isBot: true, owner: this.selfId, team: this.teams ? this._pickTeam() : null });
       const bot = new Bot(this, p, this.difficulty);
       if (n % 4 === 3) bot.role = 'sniper';
       p.loadout = this._botLoadout(bot);
@@ -1088,7 +1110,7 @@ export class Game {
   _setupNet() {
     const net = this.net;
     this.roomCode = this.opts.roomCode;
-    const hello = (to) => net.send('hello', { n: this.local.name, c: this.local.color }, to);
+    const hello = (to) => net.send('hello', { n: this.local.name }, to);
     hello();
     net.onJoin((id) => { hello(id); if (this.isHost) { this._announceHost(id); this._sendSync(id); } });
     net.onLeave((id) => {
@@ -1102,14 +1124,21 @@ export class Game {
     net.on('hello', (d, from) => {
       if (this.kicked.has(from)) return;
       let p = this.players.get(from);
-      if (!p) { p = this.addPlayer(from, { name: d.n, color: d.c, owner: from }); this.hud.feedText(`${d.n} joined`, d.c); if (this.isHost && this.teams) this._balanceTeams(); if (this.isHost && this.brk.list.length) net.send('brkall', this.brk.snapshot(), from); }
-      else if (p.name !== d.n || p.color !== d.c) { p.name = d.n; p.color = d.c; p.avatar.setName(d.n, d.c); }
+      if (!p) {
+        p = this.addPlayer(from, { name: d.n, owner: from });
+        this.hud.feedText(`${d.n} joined`, p.color);
+        if (this.isHost && this.teams) this._balanceTeams();
+        if (this.isHost && this.brk.list.length) net.send('brkall', this.brk.snapshot(), from);
+      } else if (p.name !== d.n) {
+        p.name = d.n;
+        p.avatar.setName(d.n, this.displayColor(p));
+      }
       p.lastSeen = now();
     });
     net.on('st', (d, from) => {
       if (this.kicked.has(from)) return;
       let p = this.players.get(from);
-      if (!p) p = this.addPlayer(from, { name: '...', color: '#ccc', owner: from });
+      if (!p) p = this.addPlayer(from, { name: '...', owner: from });
       this._pushSnap(p, d);
     });
     net.on('bs', (d, from) => {
@@ -1131,6 +1160,7 @@ export class Game {
         if (!p) continue;
         [p.kills, p.deaths, p.score, p.streak, p.best, p.wins] = s;
         if (!p.isLocal) p.afk = !!s[6];
+        if (/^#[0-9a-f]{6}$/.test(s[8])) this._setPlayerColor(p, s[8]);
         if (s[7] && this.teams) this.setTeam(p, s[7]);
       }
     });
@@ -1290,6 +1320,11 @@ export class Game {
     this.hostId = this.selfId; this.hostSince = now();
     this.botCount = this.botCount ?? this.opts.bots;
     for (const p of [...this.players.values()]) if (p.isBot && p.owner !== this.selfId) this.removePlayer(p.id);
+    const used = new Set();
+    for (const p of this.players.values()) {
+      if (used.has(p.color)) this._setPlayerColor(p, this._chooseColor());
+      used.add(p.color);
+    }
     this._ensureBots();
     if (!initial && !was) { this.hud.feedText('You are now the host', '#ffd60a'); this._sendMatch(); this._sendRoster(true); }
     this._announceHost();
@@ -1325,7 +1360,7 @@ export class Game {
     if (!this.net) return;
     this.lastRosterSend = this.time;
     const s = {};
-    for (const p of this.players.values()) s[p.id] = [p.kills, p.deaths, p.score, p.streak, p.best, p.wins, p.afk ? 1 : 0, p.team || 0];
+    for (const p of this.players.values()) s[p.id] = [p.kills, p.deaths, p.score, p.streak, p.best, p.wins, p.afk ? 1 : 0, p.team || 0, p.color];
     this.net.send('roster', { bots: this.bots.map(b => [b.p.id, b.p.name, b.p.color, b.p.team || 0]), s });
   }
 
@@ -1547,7 +1582,7 @@ export class Game {
       }
       if (this.isHost && this.time - this.lastRosterSend > 2) this._sendRoster();
       if (this.isHost && now() - (this.lastHostSend || 0) > 1) this._announceHost();
-      if (now() - (this.lastHello || 0) > 3) { this.lastHello = now(); this.net.send('hello', { n: this.local.name, c: this.local.color }); }
+      if (now() - (this.lastHello || 0) > 3) { this.lastHello = now(); this.net.send('hello', { n: this.local.name }); }
       if (!this.isHost && now() - this.hostHeard > 6) this._hostLost();      // host silent: take over / pick next
       if (!this._lastPing || this.time - this._lastPing > 2) { this._lastPing = this.time; this.net.send('ping', now()); }
     }

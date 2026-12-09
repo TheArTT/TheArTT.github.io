@@ -165,10 +165,10 @@ export function build(world, scene) {
   }
 
   B.rot = 0;
-  B.box([-53, -1, -60], [53, 0, 60], 'grass');
+  B.box([-75, -1, -60], [75, 0, 60], 'grass');
   B.visual([-30, 0, -4.5], [30, 0.02, 4.5], 'asphalt');
   for (let x = -27; x < 28; x += 4) B.visual([x, 0.02, -0.1], [x + 2, 0.03, 0.1], 'white');
-  K.perimeter(50, 57, 30, 'fence');
+  K.perimeter(72, 57, 40, 'fence');
   B.box([-29.9, 0, -4.5], [-28.6, 1.6, 4.5], 'hedge');
   B.box([28.6, 0, -4.5], [29.9, 1.6, 4.5], 'hedge');
   side(0, 'sidingA', 'carBlue');
@@ -231,59 +231,79 @@ export function build(world, scene) {
     K.car([39, 0, -16], [41.1, 1.55, -11.8], 'z', rot === 0 ? 'carBlue' : 'carYellow');
   }
   B.rot = 0;
-  // Six-storey house beside the east court, with stairs along alternating walls.
-  const houseNodes = { house_path: [29, 0, 40.5] };
-  const houseLinks = [['house_path', 'house_floor_0']];
+  const houseNodes = {};
+  const houseLinks = [];
   const houseWall = 0.3, storeyHeight = 3.2;
-  const west = 32, east = 45, north = 36, south = 45;
-  const stairWest = 35, stairEast = 42, stairWidth = 1.65;
-  const stairZ = floor => floor % 2 === 0 ? north + houseWall : south - houseWall - stairWidth;
-  B.visual([28, 0, 39.5], [west, 0.02, 41.5], 'concrete');
-  for (let floor = 0; floor < 6; floor++) {
-    const y = floor * storeyHeight, ceiling = (floor + 1) * storeyHeight;
-    const windows = [[37, 39, y + 1, y + 2.45], [40, 42, y + 1, y + 2.45]];
-    const endWindows = [[39.5, 41.5, y + 1, y + 2.45]];
-    const entry = floor === 0 ? [[39.5, 41.5, y, y + 2.45]] : endWindows;
-    const siding = floor === 0 ? 'brick' : 'sidingB';
-    wall('x', north, north + houseWall, west, east, y, ceiling, windows, siding);
-    wall('x', south - houseWall, south, west, east, y, ceiling, windows, siding);
-    wall('z', west, west + houseWall, north + houseWall, south - houseWall, y, ceiling, entry, siding);
-    wall('z', east - houseWall, east, north + houseWall, south - houseWall, y, ceiling, endWindows, siding);
-    houseNodes[`house_floor_${floor}`] = [38.5, y, 40.5];
-
-    if (floor === 5) {
-      B.box([west - 0.25, ceiling, north - 0.25], [east + 0.25, ceiling + 0.28, south + 0.25], 'roof');
-      break;
+  function neighborhoodBuilding(id, storeys, west, north, facade, facesEast = false, depth = 9) {
+    const east = west + 13, south = north + depth, centreZ = north + depth / 2;
+    const stairWest = west + 3, stairEast = west + 10, stairWidth = 1.65;
+    const stairZ = floor => floor % 2 === 0 ? north + houseWall : south - houseWall - stairWidth;
+    const doorX = facesEast ? east : west;
+    const pathX = doorX + (facesEast ? 3 : -3);
+    houseNodes[`${id}_path`] = [pathX, 0, centreZ];
+    houseLinks.push([`${id}_path`, `${id}_floor_0`]);
+    B.visual([Math.min(pathX, doorX), 0, centreZ - 1], [Math.max(pathX, doorX), 0.02, centreZ + 1], 'concrete');
+    if (id.startsWith('school')) {
+      B.visual([doorX - 0.7, 2.65, centreZ - 2], [doorX + 0.7, 2.85, centreZ + 2], 'blueTrim');
     }
+    for (let floor = 0; floor < storeys; floor++) {
+      const y = floor * storeyHeight, ceiling = (floor + 1) * storeyHeight;
+      const windows = [[west + 5, west + 7, y + 1, y + 2.45], [west + 8, west + 10, y + 1, y + 2.45]];
+      const endWindows = [[centreZ - 1, centreZ + 1, y + 1, y + 2.45]];
+      const entry = floor === 0 ? [[centreZ - 1, centreZ + 1, y, y + 2.45]] : endWindows;
+      const siding = floor === 0 ? 'brick' : facade;
+      wall('x', north, north + houseWall, west, east, y, ceiling, windows, siding);
+      wall('x', south - houseWall, south, west, east, y, ceiling, windows, siding);
+      wall('z', west, west + houseWall, north + houseWall, south - houseWall, y, ceiling, (facesEast ? endWindows : entry), siding);
+      wall('z', east - houseWall, east, north + houseWall, south - houseWall, y, ceiling, (facesEast ? entry : endWindows), siding);
+      houseNodes[`${id}_floor_${floor}`] = [west + 6.5, y, centreZ];
 
-    const z = stairZ(floor), northFlight = floor % 2 === 0;
-    const start = northFlight ? stairWest : stairEast;
-    const end = northFlight ? stairEast : stairWest;
-    stairs(start, z, stairWidth, northFlight ? '+x' : '-x', 10, storeyHeight / 10, 0.7, y, 'wood');
+      if (floor === storeys - 1) {
+        B.box([west - 0.25, ceiling, north - 0.25], [east + 0.25, ceiling + 0.28, south + 0.25], 'roof');
+        break;
+      }
 
-    // End landings span the house. The middle slab leaves the incoming flight open.
-    const innerNorth = north + houseWall, innerSouth = south - houseWall;
-    const slabNorth = northFlight ? z + stairWidth : innerNorth;
-    const slabSouth = northFlight ? innerSouth : z;
-    B.box([west + houseWall, ceiling - 0.2, innerNorth], [stairWest, ceiling, innerSouth], 'wood');
-    B.box([stairEast, ceiling - 0.2, innerNorth], [east - houseWall, ceiling, innerSouth], 'wood');
-    B.box([stairWest, ceiling - 0.2, slabNorth], [stairEast, ceiling, slabSouth], 'wood');
-    const railZ = northFlight ? slabNorth : slabSouth - 0.12;
-    B.box([stairWest, ceiling, railZ], [stairEast, ceiling + 0.95, railZ + 0.12], 'trim');
+      const z = stairZ(floor), northFlight = floor % 2 === 0;
+      const start = northFlight ? stairWest : stairEast;
+      const end = northFlight ? stairEast : stairWest;
+      stairs(start, z, stairWidth, northFlight ? '+x' : '-x', 10, storeyHeight / 10, 0.7, y, 'wood');
 
-    const before = northFlight ? -1 : 1;
-    const bottom = `house_stair_${floor}_bottom`, mid = `house_stair_${floor}_mid`, top = `house_stair_${floor}_top`;
-    const midpoint = start + (end - start) * 0.54;
-    houseNodes[bottom] = [start + before, y, z + stairWidth / 2];
-    houseNodes[mid] = [midpoint, y + storeyHeight * 0.6, z + stairWidth / 2];
-    houseNodes[top] = [end - before, ceiling, z + stairWidth / 2];
-    const lowerLanding = `house_landing_${floor}_start`, upperLanding = `house_landing_${floor + 1}_end`;
-    houseNodes[lowerLanding] = [start + before, y, 40.5];
-    houseNodes[upperLanding] = [end - before, ceiling, 40.5];
-    houseLinks.push([`house_floor_${floor}`, lowerLanding], [lowerLanding, bottom], [bottom, mid],
-      [mid, top], [top, upperLanding], [upperLanding, `house_floor_${floor + 1}`]);
+      // End landings span the house. The middle slab leaves the incoming flight open.
+      const innerNorth = north + houseWall, innerSouth = south - houseWall;
+      const slabNorth = northFlight ? z + stairWidth : innerNorth;
+      const slabSouth = northFlight ? innerSouth : z;
+      B.box([west + houseWall, ceiling - 0.2, innerNorth], [stairWest, ceiling, innerSouth], 'wood');
+      B.box([stairEast, ceiling - 0.2, innerNorth], [east - houseWall, ceiling, innerSouth], 'wood');
+      B.box([stairWest, ceiling - 0.2, slabNorth], [stairEast, ceiling, slabSouth], 'wood');
+      const railZ = northFlight ? slabNorth : slabSouth - 0.12;
+      B.box([stairWest, ceiling, railZ], [stairEast, ceiling + 0.95, railZ + 0.12], 'trim');
+
+      const before = northFlight ? -1 : 1;
+      const bottom = `${id}_stair_${floor}_bottom`, mid = `${id}_stair_${floor}_mid`, top = `${id}_stair_${floor}_top`;
+      const midpoint = start + (end - start) * 0.54;
+      houseNodes[bottom] = [start + before, y, z + stairWidth / 2];
+      houseNodes[mid] = [midpoint, y + storeyHeight * 0.6, z + stairWidth / 2];
+      houseNodes[top] = [end - before, ceiling, z + stairWidth / 2];
+      const lowerLanding = `${id}_landing_${floor}_start`, upperLanding = `${id}_landing_${floor + 1}_end`;
+      houseNodes[lowerLanding] = [start + before, y, centreZ];
+      houseNodes[upperLanding] = [end - before, ceiling, centreZ];
+      houseLinks.push([`${id}_floor_${floor}`, lowerLanding], [lowerLanding, bottom], [bottom, mid],
+        [mid, top], [top, upperLanding], [upperLanding, `${id}_floor_${floor + 1}`]);
+    }
   }
-  K.scenery({ ix: 51, iz: 58, bodies: ['farHouse', 'sidingA', 'sidingB'], roof: 'farRoof', seed: 11 });
+
+  neighborhoodBuilding('house', 6, 32, 36, 'sidingB');
+  neighborhoodBuilding('house_ranch', 1, 55, -34, 'sidingA');
+  neighborhoodBuilding('school', 3, -68, -29, 'cream', true, 17);
+  neighborhoodBuilding('house_town', 4, -68, 12, 'sidingB', true);
+  neighborhoodBuilding('apartment_midrise', 7, 55, -8, 'concrete');
+  neighborhoodBuilding('apartment_tower', 10, 55, 22, 'blueTrim');
+  for (const x of [-49, 49]) {
+    for (const z of [-35, -25, -15, -5, 5, 15, 25, 35]) {
+      houseNodes[`district_${x}_${z}`] = [x, 0, z];
+    }
+  }
+  K.scenery({ ix: 73, iz: 58, bodies: ['farHouse', 'sidingA', 'sidingB'], roof: 'farRoof', seed: 11 });
   const afkSpawns = K.afkBox(60);
   const { group, padRings } = K.finalize(scene, { hill: '#86ad6f' });
 
@@ -323,13 +343,13 @@ export function build(world, scene) {
     links: [...houseLinks, ['a_tr_rear', 'a_tr_in'], ['a_tr_in2', 'a_tr_door'], ['a_stair_b', 'a_stair_m'], ['a_stair_m', 'a_stair_t'], ['a_stair_t', 'a_up_hall'], ['a_h_liv', 'a_stair_b'],
       ['a_porch', 'a_h_door'], ['a_walk', 'a_porch'], ['a_h_side_in', 'a_h_side_out'], ['a_h_back_in', 'a_h_back_out'], ['a_sw2', 'a_walk']],
     oneWay: [['a_pad', 'a_roof'], ['a_roof', 'a_by2'], ['a_by2', 'a_pad'], ['a_by3', 'a_pad']],
-    noAuto: ['pad', 'roof', 'house_stair_', 'house_landing_'],
+    noAuto: ['pad', 'roof', '_stair_', '_landing_'],
   });
 
   return {
     group, padRings, spawns, teamSpawns, flags, afkSpawns, nav, bounds: { minY: -15 },
     env: { ambient: 'leaves', dust: '#c9bd9c', cloud: '#ffffff', top: '#3d8bff', mid: '#9fd0ff', bot: '#e6f2ff', fog: '#cfe6ff', hemiSky: '#d9ecff', hemiGround: '#6b8f4e', sun: '#fff3dc', sunI: 2.4 },
-    mmBounds: { minX: -50.4, maxX: 50.4, minZ: -57.4, maxZ: 57.4 },
-    preview: { radius: 69, height: 33 },
+    mmBounds: { minX: -72.4, maxX: 72.4, minZ: -57.4, maxZ: 57.4 },
+    preview: { radius: 90, height: 42 },
   };
 }

@@ -24,8 +24,17 @@ const settings = {
   quality: store.get('quality', 'medium'), invert: store.get('invert', false), showFps: store.get('showFps', false),
 };
 
-const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('test') });
+let game = null;
+let renderer;
+function createGameRenderer() {
+  const view = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('test') });
+  view.outputColorSpace = THREE.SRGBColorSpace;
+  view.toneMapping = THREE.ACESFilmicToneMapping;
+  view.toneMappingExposure = 1.05;
+  return view;
+}
 function applyQuality() {
+  if (!renderer) return;
   const dpr = window.devicePixelRatio || 1;
   const q = settings.quality;
   renderer.setPixelRatio(q === 'low' ? Math.min(dpr, 1) * 0.75 : q === 'high' ? Math.min(dpr, 1.5) : Math.min(dpr, 1));
@@ -39,12 +48,6 @@ function applyQuality() {
     game.onResize();
   }
 }
-applyQuality();
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
-
-let game = null;
 let last = performance.now();
 window.__hoptown = { get game() { return game; } };
 
@@ -81,7 +84,7 @@ let selMap = store.get('map', 'maple'); if (!MAP_LIST.find(m => m.id === selMap)
 let selMode = store.get('mode', 'ffa'); if (!MODES[selMode]) selMode = 'ffa';
 const mapOk = (map, mode) => mode !== 'plant' || PLANT_MAPS.includes(map);
 if (!mapOk(selMap, selMode)) selMap = PLANT_MAPS[0];
-$('map-sel').innerHTML = MAP_LIST.map((m, i) => `<button type="button" class="mapbtn" data-map="${m.id}"><small>MAP 0${i + 1} · ${m.size}</small><b>${m.name}</b></button>`).join('');
+$('map-sel').innerHTML = MAP_LIST.map(m => `<button type="button" class="mapbtn" data-map="${m.id}"><b>${m.name}</b><small>${m.size}</small></button>`).join('');
 $('pause-map-seg').classList.add('seg2');
 $('pause-map-seg').innerHTML = MAP_LIST.map(m => `<button type="button" data-map="${m.id}">${m.name}</button>`).join('');
 let pMap = selMap, pMode = selMode;
@@ -99,7 +102,8 @@ function paintRules(el, mode, rules) {
   el.style.gridTemplateColumns = mode === 'plant' ? 'repeat(2, 1fr)' : '';
   el.innerHTML = RULE_ROWS.filter(r => !(r.skip && r.skip(mode))).map(r => {
     const list = r.list(mode), i = list.indexOf(rules[r.k]);
-    return `<div class="step${rules[r.k] !== def[r.k] ? ' custom' : ''}"><small>${r.label(mode)}</small><button type="button" data-k="${r.k}" data-d="-1"${i <= 0 ? ' disabled' : ''}>−</button><b>${r.fmt(rules[r.k], mode)}</b><button type="button" data-k="${r.k}" data-d="1"${i >= list.length - 1 ? ' disabled' : ''}>+</button></div>`;
+    const label = r.label(mode);
+    return `<div class="step${rules[r.k] !== def[r.k] ? ' custom' : ''}"><small>${label}</small><button type="button" aria-label="Decrease ${label.toLowerCase()}" data-k="${r.k}" data-d="-1"${i <= 0 ? ' disabled' : ''}>−</button><b>${r.fmt(rules[r.k], mode)}</b><button type="button" aria-label="Increase ${label.toLowerCase()}" data-k="${r.k}" data-d="1"${i >= list.length - 1 ? ' disabled' : ''}>+</button></div>`;
   }).join('');
 }
 function stepRule(rules, mode, k, d) {
@@ -110,18 +114,37 @@ function stepRule(rules, mode, k, d) {
 $('rules').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const r = rulesFor(selMode); stepRule(r, selMode, b.dataset.k, +b.dataset.d);
-  savedRules[selMode] = r; store.set('rules', savedRules); paintSel();
+  savedRules[selMode] = r; store.set('rules', savedRules);
+  const hadFocus = document.activeElement === b;
+  paintSel();
+  if (hadFocus) {
+    const buttons = $('rules').querySelectorAll(`button[data-k="${b.dataset.k}"]:enabled`);
+    const next = [...buttons].find(button => button.dataset.d === b.dataset.d) || buttons[0];
+    next?.focus({ preventScroll: true });
+  }
 });
 $('pause-rules').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   stepRule(pRules, pMode, b.dataset.k, +b.dataset.d); paintSel();
 });
 function paintSel() {
-  document.querySelectorAll('#map-sel .mapbtn').forEach(b => { b.classList.toggle('on', b.dataset.map === selMap); b.classList.toggle('na', !mapOk(b.dataset.map, selMode)); b.title = mapOk(b.dataset.map, selMode) ? '' : 'Plant & defuse runs on Saltworks and Sunstone'; });
+  document.querySelectorAll('#map-sel .mapbtn').forEach(b => {
+    const active = b.dataset.map === selMap;
+    const available = mapOk(b.dataset.map, selMode);
+    b.classList.toggle('on', active);
+    b.setAttribute('aria-pressed', String(active));
+    b.classList.toggle('na', !available);
+    b.title = available ? '' : 'Plant & defuse runs on Saltworks and Sunstone';
+  });
   document.querySelectorAll('#pause-map-seg button').forEach(b => { b.classList.toggle('na', !mapOk(b.dataset.map, pMode)); });
-  document.querySelectorAll('#mode-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === selMode));
+  document.querySelectorAll('#mode-seg button').forEach(b => {
+    const active = b.dataset.m === selMode;
+    b.classList.toggle('on', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
   const mi = MAP_LIST.findIndex(m => m.id === selMap);
-  $('win-title').textContent = `MAP_0${mi + 1} / ${MAP_LIST[mi].name}`;
+  const title = $('win-title');
+  if (title.textContent !== MAP_LIST[mi].name) title.textContent = MAP_LIST[mi].name;
   $('mode-blurb').textContent = `${MODES[selMode].name}: ${MODES[selMode].blurb} ${MAP_LIST[mi].blurb} Rules: ${rulesSummary(selMode, rulesFor(selMode))}.`;
   document.querySelectorAll('#pause-map-seg button').forEach(b => b.classList.toggle('on', b.dataset.map === pMap));
   document.querySelectorAll('#pause-mode-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === pMode));
@@ -141,7 +164,11 @@ function wirePop(btnId, popId) {
   btn.addEventListener('click', (e) => { e.stopPropagation(); set(pop.hidden); });
   pop.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('[data-close]')) set(false); });
   document.addEventListener('click', () => set(false));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) set(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || pop.hidden) return;
+    if (pop.contains(document.activeElement)) btn.focus({ preventScroll: true });
+    set(false);
+  });
 }
 wirePop('rules-btn', 'rules-pop');
 wirePop('lo-btn', 'lo-pop');
@@ -158,10 +185,13 @@ $('apply-match').onclick = () => {
   $('pause').style.display = 'none'; lock();
 };
 
-const preview = new MenuPreview($('preview'));
+const preview = new MenuPreview($('preview'), $('menu-backdrop'), $('preview-status'));
 preview.mapId = selMap;
 paintSel();
-if (!params.has('nopreview')) preview.start();
+function startPreview() {
+  if (!params.has('nopreview')) preview.start();
+}
+startPreview();
 // room codes are case-insensitive: everything is upper-cased and stripped to A–Z / 0–9
 const normRoom = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 $('room').value = normRoom(params.get('room'));
@@ -179,7 +209,7 @@ const qSeg = $('quality-seg');
 const paintQ = () => qSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.quality));
 qSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; settings.quality = b.dataset.q; store.set('quality', settings.quality); paintQ(); applyQuality(); });
 paintQ();
-$('kblock').checked = !!store.get('kblock', false); $('kblock').onchange = () => store.set('kblock', $('kblock').checked);
+$('kblock').checked = !!store.get('kblock', true); $('kblock').onchange = () => store.set('kblock', $('kblock').checked);
 async function enterLockedFullscreen() {
   if (!$('kblock').checked) return;
   try {
@@ -218,6 +248,20 @@ function commonOpts() {
 function randRoom() { return Math.random().toString(36).slice(2, 7).toUpperCase(); }
 
 async function start(mode) {
+  const message = $('setup-status');
+  message.textContent = '';
+  if (!renderer) {
+    preview.stop();
+    try {
+      renderer = createGameRenderer();
+      applyQuality();
+    } catch (error) {
+      console.error(error);
+      message.textContent = 'Could not start the game. Enable WebGL 2 or open Hoptown in a browser with hardware acceleration.';
+      startPreview();
+      return;
+    }
+  }
   enterLockedFullscreen();
   initAudio(); setVolume(settings.volume);
   const opts = commonOpts();
@@ -229,7 +273,7 @@ async function start(mode) {
     const net = (params.has('local') ? new LocalNet() : new RtcNet());
     const testNet = params.has('test') ? { relays: params.get('relay') ? [params.get('relay')] : undefined, noP2P: params.has('nop2p') } : {};
     try { await net.connect(room, { deafMs: +(params.get('deaf') || 0), idPrefix: params.get('idp') || undefined, ...testNet }); }
-    catch (e) { console.error(e); $('status').textContent = 'Could not connect: ' + (e.message || e); return; }
+    catch (e) { console.error(e); $('status').textContent = 'Could not connect: ' + (e.message || e); startPreview(); return; }
     opts.net = net; opts.roomCode = room;
     const url = new URL(location.href); url.searchParams.set('room', room);
     history.replaceState(null, '', url);
@@ -253,7 +297,8 @@ function leaveToMenu(msg = '') {
   clearInterval(pauseTimer);
   if (document.pointerLockElement) document.exitPointerLock();
   $('pause').style.display = 'none'; $('hud').style.display = 'none'; $('menu').style.display = 'block';
-  preview.start();
+  preview.setMap(selMap);
+  startPreview();
   const url = new URL(location.href); url.searchParams.delete('room'); history.replaceState(null, '', url);
   $('status').textContent = msg;
 }

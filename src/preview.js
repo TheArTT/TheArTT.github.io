@@ -6,18 +6,23 @@ import { Avatar } from './avatar.js';
 import { COLORS } from './config.js';
 
 export class MenuPreview {
-  constructor(canvas) {
+  constructor(canvas, backdrop, status) {
     this.canvas = canvas;
+    this.backdrop = backdrop;
+    this.status = status;
+    this.motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.running = false;
     this.mapId = 'maple';
   }
 
   start() {
     if (this.running) return;
-    this.running = true;
     if (this.used) { const c = this.canvas.cloneNode(false); this.canvas.replaceWith(c); this.canvas = c; }
     this.used = true;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'low-power' });
+    const r = this.createRenderer();
+    if (!r) return;
+    this.renderer = r;
+    this.running = true;
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -46,14 +51,18 @@ export class MenuPreview {
     this.t = Math.random() * 10;
     this.last = performance.now();
     this._resize();
-    this._onResize = () => this._resize();
-    window.addEventListener('resize', this._onResize);
+    let firstFrame = true;
+    let visible = true;
+    this.visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
+    this.visibility.observe(this.canvas);
     const loop = (now) => {
       if (!this.running) return;
       this.raf = requestAnimationFrame(loop);
+      if (!firstFrame && (!visible || now - this.last < 1000 / 30 - 1)) return;
       const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
-      this._resize();
-      this.t += dt * 0.07;
+      const resized = this._resize();
+      if (this.motion.matches && !firstFrame && !resized) return;
+      if (!this.motion.matches) this.t += dt * 0.07;
       const R = this.map.preview.radius, cam = this.camera;
       cam.position.set(Math.cos(this.t) * R, this.map.preview.height + Math.sin(this.t * 1.7) * 3, Math.sin(this.t) * R);
       cam.lookAt(0, 1.5, 0);
@@ -62,8 +71,23 @@ export class MenuPreview {
         b.a.update(dt, { pos: b.pos, yaw: b.yaw + Math.sin(b.ph * 0.6) * 0.5, pitch: Math.sin(b.ph * 0.4) * 0.15, vel: [0, 0, 0], crouched: false, airborne: false, sliding: false, alive: true, weapon: 'rifle' });
       }
       this.renderer.render(this.scene, cam);
+      if (firstFrame) {
+        this.captureBackdrop();
+        firstFrame = false;
+      }
     };
     this.raf = requestAnimationFrame(loop);
+  }
+
+  createRenderer() {
+    try {
+      const renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'low-power' });
+      this.status.hidden = true;
+      return renderer;
+    } catch {
+      this.status.hidden = false;
+      return null;
+    }
   }
 
   _resize() {
@@ -73,6 +97,17 @@ export class MenuPreview {
     this._w = w; this._h = h;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    return true;
+  }
+
+  captureBackdrop() {
+    this.backdrop.width = this.canvas.width;
+    this.backdrop.height = this.canvas.height;
+    this.backdrop.getContext('2d').drawImage(this.canvas, 0, 0);
+    if (!this.motion.matches) {
+      this.backdrop.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
+      this.canvas.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+    }
   }
 
   setMap(id) {
@@ -85,7 +120,7 @@ export class MenuPreview {
     if (!this.running) return;
     this.running = false;
     cancelAnimationFrame(this.raf);
-    window.removeEventListener('resize', this._onResize);
+    this.visibility.disconnect();
     this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const m = o.material; (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose(); }); } });
     this.renderer.dispose();
     this.renderer.forceContextLoss?.();

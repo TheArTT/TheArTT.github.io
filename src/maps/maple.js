@@ -6,7 +6,7 @@ import { createKit, buildNav, mirrorList, tp } from '../mapkit.js';
 
 const F1 = 0.15, F2 = 3.35, ROOF = 6.5;
 
-export const info = { id: 'maple', name: 'MAPLE COURT', blurb: 'Two houses, one street. Fast and close.', size: 'SMALL', tags: ['2 HOUSES', 'ROOFTOPS', 'TRAMPOLINES'] };
+export const info = { id: 'maple', name: 'MAPLE COURT', blurb: 'Suburban rooftops, community gardens and recreation courts.', size: 'LARGE', tags: ['GARDENS', 'ROOFTOPS', 'TRAMPOLINES'] };
 
 export function build(world, scene) {
   const K = createKit(world);
@@ -165,22 +165,78 @@ export function build(world, scene) {
   }
 
   B.rot = 0;
-  B.box([-34, -1, -31], [34, 0, 31], 'grass');
+  B.box([-53, -1, -60], [53, 0, 60], 'grass');
   B.visual([-30, 0, -4.5], [30, 0.02, 4.5], 'asphalt');
   for (let x = -27; x < 28; x += 4) B.visual([x, 0.02, -0.1], [x + 2, 0.03, 0.1], 'white');
-  K.perimeter(30, 27, 30, 'fence');
+  K.perimeter(50, 57, 30, 'fence');
   B.box([-29.9, 0, -4.5], [-28.6, 1.6, 4.5], 'hedge');
   B.box([28.6, 0, -4.5], [29.9, 1.6, 4.5], 'hedge');
   side(0, 'sidingA', 'carBlue');
   side(2, 'sidingB', 'carYellow');
   B.rot = 0;
   for (const x of [-14.6, 14.6]) for (let z = -4.2; z < 4.3; z += 1.2) B.visual([x - 0.5, 0.02, z], [x + 0.5, 0.03, z + 0.6], 'white');   // crossings
-  K.scenery({ ix: 31, iz: 28, bodies: ['farHouse', 'sidingA', 'sidingB'], roof: 'farRoof', seed: 11 });
+  // Park paths behind the backyards, with alternating planters for cover.
+  for (const rot of [0, 2]) {
+    B.rot = rot;
+    B.visual([-29, 0, -33], [29, 0.02, -29], 'concrete');
+    for (const x of [-18, 0, 18]) B.box([x - 2, 0, -32], [x + 2, 1.15, -30], 'hedge');
+  }
+  B.rot = 0;
+  // Community gardens and recreation courts, mirrored around the neighborhood.
+  for (const rot of [0, 2]) {
+    B.rot = rot;
+    B.visual([-26, 0, -54], [26, 0.02, -37], 'concrete');
+    for (const x of [-18, 0, 18]) {
+      B.box([x - 3, 0, -47], [x + 3, 0.9, -42], 'brick');
+      B.visual([x - 2.8, 0.9, -46.8], [x + 2.8, 0.94, -42.2], 'soil');
+      for (const dx of [-2, 0, 2]) B.visual([x + dx - 0.3, 0.94, -46.5], [x + dx + 0.3, 1.3, -42.5], 'veg');
+    }
+    B.visual([34, 0, -34], [46, 0.02, 34], 'asphalt');
+    for (const x of [34.5, 45.5]) B.visual([x - 0.06, 0.02, -33], [x + 0.06, 0.03, 33], 'white');
+    for (const z of [-33, -16.5, 0, 16.5, 33]) B.visual([34.5, 0.02, z - 0.06], [45.5, 0.03, z + 0.06], 'white');
+    for (const z of [-24, -8, 8, 24]) {
+      B.box([35, 0, z - 1], [41, 1.4, z + 1], 'brick');
+      B.visual([34.8, 1.4, z - 1.2], [41.2, 1.55, z + 1.2], 'wood');
+    }
+  }
+  // Corner potting sheds and picnic shelters.
+  for (const rot of [0, 2]) {
+    B.rot = rot;
+    wall('x', -56.3, -56, -49, -42, 0, 2.8, [], 'sidingA');
+    wall('z', -49, -48.7, -56, -52.8, 0, 2.8, [], 'sidingA');
+    B.box([-49.3, 2.8, -56.6], [-41.7, 3.05, -52.6], 'roof');
+    B.box([-48.5, 0, -55.6], [-46, 1.05, -54.4], 'crate');
+    B.box([-45, 0, -55.6], [-43, 0.65, -54.4], 'brick');
+    B.visual([-44.8, 0.65, -55.4], [-43.2, 0.92, -54.6], 'flowers');
+
+    for (const x of [44, 48]) {
+      B.box([x, 0, -55], [x + 0.2, 2.9, -54.8], 'wood');
+      B.box([x, 0, -51], [x + 0.2, 2.9, -50.8], 'wood');
+    }
+    B.box([43.7, 2.9, -55.3], [48.5, 3.15, -50.5], 'roof');
+    B.box([45.5, 0, -55], [47.5, 0.8, -53.7], 'wood');
+    B.visual([45.3, 0.8, -55.2], [47.7, 0.93, -53.5], 'cream');
+  }
+  // Playable garden cottages and parked cars along the courts.
+  for (const rot of [0, 2]) {
+    B.rot = rot;
+    const siding = rot === 0 ? 'sidingA' : 'sidingB';
+    wall('x', -49, -48.7, 27, 38, 0, 3.2, [[31.5, 33.5, 0, 2.45]], siding);
+    wall('x', -42.3, -42, 27, 38, 0, 3.2, [[31.5, 33.5, 0, 2.45]], siding);
+    wall('z', 27, 27.3, -48.7, -42.3, 0, 3.2, [[-47, -45, 1, 2.3]], siding);
+    wall('z', 37.7, 38, -48.7, -42.3, 0, 3.2, [[-46, -44, 1, 2.3]], siding);
+    B.box([26.7, 3.2, -49.3], [38.3, 3.48, -41.7], 'roof');
+    B.box([27.05, 0, -48.68], [37.95, 0.06, -42.32], 'wood');
+    B.box([27.35, 0.06, -47.7], [28.8, 1.15, -45.4], 'crate');
+    K.car([39, 0, -16], [41.1, 1.55, -11.8], 'z', rot === 0 ? 'carBlue' : 'carYellow');
+  }
+  B.rot = 0;
+  K.scenery({ ix: 51, iz: 58, bodies: ['farHouse', 'sidingA', 'sidingB'], roof: 'farRoof', seed: 11 });
   const afkSpawns = K.afkBox(60);
   const { group, padRings } = K.finalize(scene, { hill: '#86ad6f' });
 
   const spawns = mirrorList([
-    [-3, F1, -14], [4, F2, -17.5], [-13.5, 0, -16], [-8, 0, -25], [8, 0, -25], [-26, 0, -12], [22, 0, -11], [-26, 0, -2.5],
+    [-3, F1, -14], [4, F2, -17.5], [-13.5, 0, -16], [-8, 0, -25], [8, 0, -25], [-26, 0, -12], [22, 0, -11], [-26, 0, -2.5], [-44, 0, -16], [11, 0, -52], [-25, 0, -31], [25, 0, -31],
   ]);
   const teamA = [[-12, 0, -25.5], [-6, 0, -25.5], [6, 0, -25.5], [12, 0, -25.5], [-14.5, 0, -22.8], [15.5, 0, -25.6], [-3, 0, -21.5], [3, 0, -21.5]];
   const teamSpawns = { A: teamA, B: teamA.map(p => tp(2, p)) };
@@ -188,6 +244,14 @@ export function build(world, scene) {
 
   const nav = buildNav(world, {
     half: {
+      ...Object.fromEntries([-44, -33, -22, -11, 0, 11, 22, 33, 44].flatMap(x =>
+        [-52, -38].map(z => [`a_garden_${x}_${z}`, [x, 0, z]]))),
+      ...Object.fromEntries([-44, -33].flatMap(x =>
+        [-33, -22, -11, 0, 11, 22, 33].map(z => [`a_court_${x}_${z}`, [x, 0, z]]))),
+      a_cottage_n: [32.5, 0, -50.2], a_cottage_in: [32.5, 0.06, -46], a_cottage_s: [32.5, 0, -40.5],
+      a_garden_cross_w: [-28, 0, -45], a_garden_cross_m: [-9, 0, -45], a_garden_cross_e: [9, 0, -45],
+      a_park_w: [-24, 0, -33], a_park_wm: [-12, 0, -33], a_park_m: [0, 0, -33],
+      a_park_em: [12, 0, -33], a_park_e: [24, 0, -33],
       a_st1: [-24, 0, -3.5], a_st2: [-16, 0, -3.8], a_st3: [-4.6, 0, -3.6], a_st4: [13, 0, -1.6], a_st5: [24, 0, -1.8], a_st6: [6.6, 0, -3.4],
       a_tr_rear: [-2.6, 0, -1.2], a_tr_in: [0.28, 0.48, -2.11], a_tr_in2: [1.25, 0.48, -2.84], a_tr_door: [0.75, F1, -4.6],
       a_wgate: [-17.2, 0, -24.4], a_egate: [17.0, 0, -23.6], a_ngate: [13.25, 0, -21.3],
@@ -213,6 +277,7 @@ export function build(world, scene) {
   return {
     group, padRings, spawns, teamSpawns, flags, afkSpawns, nav, bounds: { minY: -15 },
     env: { ambient: 'leaves', dust: '#c9bd9c', cloud: '#ffffff', top: '#3d8bff', mid: '#9fd0ff', bot: '#e6f2ff', fog: '#cfe6ff', hemiSky: '#d9ecff', hemiGround: '#6b8f4e', sun: '#fff3dc', sunI: 2.4 },
-    preview: { radius: 40, height: 19 },
+    mmBounds: { minX: -50.4, maxX: 50.4, minZ: -57.4, maxZ: 57.4 },
+    preview: { radius: 69, height: 33 },
   };
 }

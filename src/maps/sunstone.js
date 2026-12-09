@@ -4,7 +4,7 @@
 // mirror the other's (an open half and a close-quarters half per lane).
 import { createKit, buildNav, mirrorList, tp } from '../mapkit.js';
 
-export const info = { id: 'sunstone', name: 'SUNSTONE', blurb: 'Three lanes through a desert market town.', size: 'LARGE', tags: ['3 LANES', 'BAZAAR', 'ROOFTOPS'] };
+export const info = { id: 'sunstone', name: 'SUNSTONE', blurb: 'Desert bazaar with caravan yards, ruined roads and rooftop routes.', size: 'LARGE', tags: ['CARAVAN YARDS', 'BAZAAR', 'ROOFTOPS'] };
 
 export function build(world, scene) {
   const K = createKit(world);
@@ -180,8 +180,8 @@ export function build(world, scene) {
   }
 
   B.rot = 0;
-  B.box([-50, -1, -30], [50, 0, 30], 'sand');
-  K.perimeter(46, 26, 30, 'sandstoneDark', 6);
+  B.box([-68, -1, -59], [68, 0, 59], 'sand');
+  K.perimeter(64, 55, 30, 'sandstoneDark', 6);
   side(0, 'plaster');
   side(2, 'ochre');
 
@@ -201,20 +201,68 @@ export function build(world, scene) {
   }
   B.box([-2, 0, 18], [2, 1.1, 18.6], 'sandstone'); B.box([-2, 0, -18.6], [2, 1.1, -18], 'sandstone');
 
-  // perimeter cap + buttresses, desert town and dunes beyond the walls
-  for (const sz of [-1, 1]) {
-    B.visual([-46.6, 6, sz > 0 ? 25.85 : -26.45], [46.6, 6.3, sz > 0 ? 26.45 : -25.85], 'sandstone');
-    for (const x of [-40, -32, -24, -8, 8, 24, 32, 40]) B.box([x - 0.45, 0, sz > 0 ? 25.55 : -26], [x + 0.45, 5.4, sz > 0 ? 26 : -25.55], 'sandstone');
+  // Outer wall caps and buttresses frame the caravan yards.
+  for (const rot of [0, 2]) {
+    B.rot = rot;
+    B.visual([-64.6, 6, -55.45], [64.6, 6.3, -54.85], 'sandstone');
+    B.visual([-64.45, 6, -55.4], [-63.85, 6.3, 55.4], 'sandstone');
+    for (let x = -56; x <= 56; x += 8) B.box([x - 0.45, 0, -55], [x + 0.45, 5.4, -54.55], 'sandstone');
   }
-  for (const sx of [-1, 1]) B.visual([sx > 0 ? 45.85 : -46.45, 6, -26.4], [sx > 0 ? 46.45 : -45.85, 6.3, 26.4], 'sandstone');
-  K.scenery({ ix: 47, iz: 27, ground: 'sand', bodies: ['sandstone', 'plaster', 'ochre', 'sandstoneDark'], roof: 'sandstoneDark', window: 'dark', trees: false, palmsToo: true, flatRoof: true, tall: true, domes: true, hillsAt: 120, seed: 23 });
+  B.rot = 0;
+  // Outer lanes give each side a covered route around the market.
+  for (const rot of [0, 2]) {
+    B.rot = rot;
+    for (const [x, z] of [[-32, -30], [-12, -32], [8, -30], [28, -32]]) {
+      B.box([x - 2.2, 0, z - 0.7], [x + 2.2, 1.25, z + 0.7], 'sandstone');
+    }
+  }
+  B.rot = 0;
+  // Caravan stalls open onto a tiled yard, with ruined walls along the west road.
+  for (const rot of [0, 2]) {
+    B.rot = rot;
+    B.visual([-44, 0, -52], [44, 0.02, -36], 'tile');
+    for (const x of [-32, -10, 12, 34]) {
+      B.box([x - 3, 0, -46], [x + 3, 1.15, -44], 'sandstoneDark');
+      for (const dx of [-3, 3]) B.box([x + dx - 0.16, 0, -45], [x + dx + 0.16, 3.2, -44.7], 'wood');
+      B.visual([x - 3.4, 3.1, -47], [x + 3.4, 3.25, -42], rot === 0 ? 'canvasRed' : 'canvasBlue');
+    }
+    for (const z of [-33, -11, 11, 33]) {
+      B.box([-55, 0, z - 3], [-53.8, 2.7, z + 3], 'sandstone');
+      B.box([-53.8, 0, z + 2], [-50, 1.4, z + 3], 'sandstoneDark');
+    }
+  }
+  // Lantern posts and supplies at the caravan yard entrances.
+  for (const rot of [0, 2]) {
+    B.rot = rot;
+    for (const x of [-61, 61]) {
+      B.box([x - 1.5, 0, -54], [x + 1.5, 0.65, -51.7], 'terracotta');
+      K.palm([x, 0.65, -53], 5.2);
+      B.box([x - 0.14, 0, -47.2], [x + 0.14, 3.75, -46.92], 'wood');
+      B.visual([x - 0.2, 3.45, -47.35], [x + 0.2, 3.8, -46.77], 'lamp');
+      B.box([x - 1, 0, -44.5], [x + 1, 1.25, -43.2], 'crate');
+      B.box([x - 0.8, 1.25, -44.4], [x + 0.1, 1.95, -43.45], 'crate');
+    }
+  }
+  // Pass-through caravan storehouses with window openings and rooftop cover.
+  for (const rot of [0, 2]) {
+    B.rot = rot;
+    wall('x', -48.3, -48, 18, 27, 0, 3.4, [[21, 23.5, 0, 2.6]], 'ochre');
+    wall('x', -42.3, -42, 18, 27, 0, 3.4, [[21, 23.5, 0, 2.6]], 'ochre');
+    wall('z', 18, 18.3, -48, -42.3, 0, 3.4, [[-46.5, -44, 1, 2.4]], 'sandstone');
+    wall('z', 26.7, 27, -48, -42.3, 0, 3.4, [[-46.5, -44, 1, 2.4]], 'sandstone');
+    B.box([17.7, 3.4, -48.6], [27.3, 3.65, -41.7], 'sandstoneDark');
+    B.box([18.2, 0, -47.7], [20.1, 1.1, -45.5], 'crate');
+    B.box([18, 3.65, -48.3], [27, 4.3, -48], 'sandstone');
+  }
+  B.rot = 0;
+  K.scenery({ ix: 65, iz: 56, ground: 'sand', bodies: ['sandstone', 'plaster', 'ochre', 'sandstoneDark'], roof: 'sandstoneDark', window: 'dark', trees: false, palmsToo: true, flatRoof: true, tall: true, domes: true, hillsAt: 120, seed: 23 });
 
   const afkSpawns = K.afkBox(60);
   const { group, padRings } = K.finalize(scene, { leaf: '#5d9a3f', hill: '#d9b77e', dome: '#e8d7b5' });
 
   const spawns = mirrorList([
     [-38, 0, -6], [-38, 0, 6], [-28.5, 0, 8.7], [-14, 3.6, 8.5], [-30, 0, 20], [-17.5, 2.6, 23.5],
-    [-28.5, 0, -8.7], [-15, 0, -10], [-24, 0, -18], [-41, 0, -17],
+    [-28.5, 0, -8.7], [-15, 0, -10], [-24, 0, -18], [-41, 0, -17], [-36, 0, -31], [-19, 0, -30], [-22, 0, -50], [-59, 0, -16],
   ]);
   const teamA = [[-40, 0, -8], [-40, 0, 8], [-37, 0, -5], [-37, 0, 5], [-43, 0, -4], [-43, 0, 4], [-45, 2.2, 0], [-36, 0, -10]];
   const teamSpawns = { A: teamA, B: teamA.map(p => tp(2, p)) };
@@ -222,6 +270,15 @@ export function build(world, scene) {
 
   const nav = buildNav(world, {
     half: {
+      ...Object.fromEntries([-55, -44, -33, -22, -11, 0, 11, 22, 33, 44, 55].flatMap(x =>
+        [-51, -39].map(z => [`a_caravan_${x}_${z}`, [x, 0, z]]))),
+      ...Object.fromEntries([-59, -48].flatMap(x =>
+        [-33, -22, -11, 0, 11, 22, 33].map(z => [`a_ruins_${x}_${z}`, [x, 0, z]]))),
+      a_store_n: [22.25, 0, -49.7], a_store_in: [22.25, 0, -45], a_store_s: [22.25, 0, -40.5],
+      a_caravan_cross_w: [-44, 0, -45], a_caravan_cross_e: [44, 0, -45],
+      a_outer1: [-40, 0, -30], a_outer2: [-30, 0, -28], a_outer3: [-20, 0, -30],
+      a_outer4: [-10, 0, -29], a_outer5: [1, 0, -32], a_outer6: [12, 0, -32],
+      a_outer7: [22, 0, -29], a_outer8: [33, 0, -30], a_outer9: [41, 0, -30],
       a_b1: [-40, 0, -6], a_b2: [-40, 0, 6], a_b3: [-36, 0, 0], a_flag: [-38.5, 0, 2.5], a_gate_out: [-32.8, 0, 0],
       a_ng_in: [-39.2, 0, 10.4], a_ng_out: [-39.2, 0, 14.5], a_sg_in: [-39.2, 0, -10.4], a_sg_out: [-39.2, 0, -14.5],
       a_ramp_b: [-40.6, 0, 7.5], a_ramp_t: [-44.8, 2.2, 7.5], a_ramp_m: [-45, 2.2, 0],
@@ -262,6 +319,7 @@ export function build(world, scene) {
       ],
     },
     env: { ambient: 'sand', dust: '#e2c48c', cloud: '#fff2de', top: '#3f86d8', mid: '#bcd8ec', bot: '#f2e2c2', fog: '#eadcbd', hemiSky: '#fff1da', hemiGround: '#b08a55', sun: '#ffe7c0', sunI: 2.7 },
-    preview: { radius: 56, height: 26 },
+    mmBounds: { minX: -64.7, maxX: 64.7, minZ: -55.5, maxZ: 55.5 },
+    preview: { radius: 82, height: 39 },
   };
 }

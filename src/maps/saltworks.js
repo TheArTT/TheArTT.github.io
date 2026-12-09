@@ -11,9 +11,9 @@
 // a 15 m peek.
 import { createKit, buildNav } from '../mapkit.js';
 
-export const info = { id: 'saltworks', name: 'SALTWORKS', blurb: '5v5 plant & defuse at a coastal salt works: mid courtyard, sunken B, blast doors and breakable walls.', size: 'LARGE', tags: ['5V5 PLANT', 'BLAST DOORS', 'BREAKABLES'] };
+export const info = { id: 'saltworks', name: 'SALTWORKS', blurb: '5v5 plant & defuse at a coastal salt works with a freight quay, sunken boat slip and blast doors.', size: 'LARGE', tags: ['5V5 PLANT', 'BLAST DOORS', 'BREAKABLES'] };
 
-const X0 = -48, X1 = 49, Z0 = -37, Z1 = 47;     // grid extents (outer ring of cells stays solid)
+const X0 = -55, X1 = 77, Z0 = -49, Z1 = 58;     // grid extents (outer ring of cells stays solid)
 const CEIL = 9.2;                               // invisible lid: nobody stands on the roofs
 
 export function build(world, scene) {
@@ -26,13 +26,13 @@ export function build(world, scene) {
   const R = [];
   const area = (x0, z0, x1, z1, y = 0, mat = 'slab') => { R.push([x0, z0, x1, z1, y, mat]); };
   // attacker side (south)
-  area(-11, 36, 11, 46, 0, 'slab');                 // attacker spawn: loading yard
+  area(-11, 36, 11, 53, 0, 'slab');                 // attacker spawn: loading yard
   area(-13, 36.5, -11, 40, 0, 'slab');              // → B lobby
   area(11, 36.5, 13, 40, 0, 'slab');                // → A lobby
   area(-2, 30, 2, 36, 0, 'slab');                   // gate: 4 m choke to mid bottom
   area(-7, 20, 7, 30, 0, 'saltcrust');              // mid bottom
-  area(-46.5, 24, -13, 40, 0, 'concrete');          // B lobby
-  area(-46.5, 4, -43, 24, 0, 'slab');               // B Main: long narrow west corridor (3.5 m)
+  area(-53.5, 24, -13, 40, 0, 'concrete');          // B lobby
+  area(-53.5, 4, -43, 24, 0, 'slab');               // B Main: widened service lane
   area(13, 24, 38, 46, 0, 'concrete');              // A lobby
   area(30, 6, 34, 24, 0, 'slab');                   // A Main: 4 m south choke
   // mid courtyard, terraced down toward the north
@@ -40,7 +40,7 @@ export function build(world, scene) {
   for (const [a, b, y] of bands) area(-14, a, 14, b, y, 'saltcrust');
   area(-16, 11, -14, 14, -0.15, 'saltcrust');       // recessed cubby
   // site B (sunken boat slip) + its entrances
-  area(-46.5, -10.5, -24, 4, -1.2, 'mudflat');
+  area(-53.5, -10.5, -24, 4, -1.2, 'mudflat');
   area(-41.5, 6, -36, 13, 0, 'tarwood');            // pump closet (opened by breaking its panel)
   area(-43, 8, -41.5, 11.5, 0, 'tarwood');          //   panel opening from B Main
   area(-40, 4, -37, 6, 0, 'tarwood');               //   closet → site
@@ -54,7 +54,7 @@ export function build(world, scene) {
   area(24.5, -12, 26, -8.5, 0, 'slab');             //   blast door into A (3.5 m)
   area(24.5, -4, 26, -0.5, 0, 'slab');              //   destructible panel into A
   // defender side (north)
-  area(-12, -36, 12, -26, 0, 'slab');               // defender spawn: pier head
+  area(-12, -42, 12, -26, 0, 'slab');               // defender spawn: pier head
   area(-3, -26, 1, -24, 0, 'slab');                 // → market
   area(-9, -24, 7, -15.5, 0, 'tile');               // market hall
   area(-3, -15.5, 1, -14, -0.75, 'tile');           //   market → mid
@@ -66,6 +66,11 @@ export function build(world, scene) {
   area(12, -32, 14, -28, 0, 'asphalt');             // → east road
   area(14, -33, 47, -28, 0, 'asphalt');             // east road
   area(43, -28, 47, -19, 0, 'slab');                // A back
+  // East quay joins the A yard, defender road and attacker lobby through three gates.
+  area(48, -9, 52, -4, 0, 'slab');
+  area(47, -32, 52, -28, 0, 'asphalt');
+  area(38, 34, 52, 40, 0, 'slab');
+  area(52, -47, 76, 56, 0, 'slab');
   // hand-built walls (not mass): the office window wall
   const MANUAL = [[8.5, -15.5, 13.5, -14]];
 
@@ -175,7 +180,7 @@ export function build(world, scene) {
   // ------------------------------------------------------------------ site B (sunken boat slip, floor −1.2)
   const FB = -1.2;
   // steps down from B Main, from the closet and from B back
-  for (const [x0, x1, zA, dir] of [[-46.5, -43, 4, -1], [-40, -37, 4, -1], [-42.5, -38.5, -10.5, 1]]) {
+  for (const [x0, x1, zA, dir] of [[-53.5, -43, 4, -1], [-40, -37, 4, -1], [-42.5, -38.5, -10.5, 1]]) {
     for (let s = 0; s < 2; s++) {
       const za = zA + dir * s * 0.9, zb = zA + dir * (s + 1) * 0.9;
       B.box([x0, FB - 1, Math.min(za, zb)], [x1, -0.4 - s * 0.4, Math.max(za, zb)], 'slab');
@@ -267,10 +272,45 @@ export function build(world, scene) {
   crate(-30, -32.6, 0, 3.0, 1.4, 1.4, 'rust'); crate(24, -32.6, 0, 3.0, 1.4, 1.4, 'contB');
   crate(-39.5, -20, 0, 1.2, 1.2, 1.05); crate(43.1, -26.6, 0, 1.4, 1.4, 1.4);
 
+  // Cover in the expanded service lane and staging yards.
+  crate(-50.5, 12, 0, 2, 4, 1.4, 'rust');
+  crate(-50, -4, FB, 2, 3, 1.3, 'tarwood');
+  crate(-3, 48, 0, 6, 1.5, 1.3, 'contA');
+  crate(-3, -40, 0, 6, 1.5, 1.3, 'contB');
+
+  // Freight stacks split the quay into a dockside road and a sheltered inland lane.
+  for (const [x, z, mat] of [[60, -35, 'contA'], [64, -18, 'contB'], [59, 0, 'contB'], [65, 16, 'contA'], [60, 33, 'contB'], [65, 46, 'contA']]) {
+    crate(x, z, 0, 6, 4, 2.6, mat);
+    crate(x + 0.3, z + 0.2, 2.6, 5.4, 3.6, 2.5, mat);
+  }
+  for (const z of [-38, -14, 10, 34]) {
+    B.visual([72.7, 0, z], [73, 0.025, z + 12], 'hazard');
+    B.box([74.4, 0, z], [75.3, 1.15, z + 4], 'rust');
+  }
+
+  // Quay winches, rope coils and mooring posts at both ends of the dock.
+  for (const z of [-44, 51]) {
+    crate(73.5, z, 0, 1.7, 2.1, 0.45, 'shellconc');
+    crate(73.75, z + 0.4, 0.45, 1.2, 1.2, 0.85, 'rust');
+    for (const x of [73.65, 74.95]) {
+      crate(x, z + 0.2, 0.45, 0.2, 1.6, 1.05, 'metal');
+    }
+    crate(73.8, z + 1.95, 0, 1, 0.55, 0.25, 'rope');
+    crate(68, z + 1.5, 0, 0.55, 0.55, 0.85, 'steel');
+    B.visual([67.93, 0.85, z + 1.43], [68.62, 0.98, z + 2.12], 'buoy');
+  }
+
+  // Parked freight truck and staggered seawall cover along the quay.
+  K.atruck(64, 24, 0.12, 'truckRed', 'orange', 'cream');
+  for (const [x, z] of [[58, -25], [66, -4], [58, 45]]) {
+    B.box([x, 0, z], [x + 4, 1.25, z + 0.4], 'shellconc');
+    B.visual([x - 0.08, 1.24, z - 0.08], [x + 4.08, 1.4, z + 0.48], 'trim');
+  }
+
   // ------------------------------------------------------------------ skyline (visual only)
   B.visual([-4, 0, -60], [2, 22, -54], 'white'); B.visual([-4, 22, -60], [2, 25, -54], 'buoy');      // lighthouse
   B.visual([-3.4, 10, -60.1], [1.4, 13, -53.9], 'buoy');
-  for (const [x, z, h] of [[-30, 52, 16], [36, -46, 18], [56, 10, 14], [-58, -14, 15]]) B.visual([x, 0, z], [x + 2.4, h, z + 2.4], 'brick');
+  for (const [x, z, h] of [[-30, 52, 16], [36, -52, 18], [81, 10, 14], [-58, -14, 15]]) B.visual([x, 0, z], [x + 2.4, h, z + 2.4], 'brick');
   B.visual([-120, -1, -200], [120, -0.6, -40], 'water');
 
   const afkSpawns = K.afkBox(60);
@@ -281,12 +321,21 @@ export function build(world, scene) {
   const def = [[-6, 0, -33], [0, 0, -33.5], [6, 0, -33], [-3, 0, -29], [3, 0, -29], [-9, 0, -29.5], [9, 0, -29.5]];
   const teamSpawns = { A: atk, B: def };
   const spawns = [...atk.slice(0, 4), ...def.slice(0, 4), [-35, 0, 30], [22, 0, 36], [-44.8, 0, 15], [32, 0, 15], [-40, FB, -3], [41, 0, -6],
-    [-10, -0.75, -9], [10, -0.15, 13], [20, 0, -13], [-19, -0.75, -4.5], [-1, 0, -20], [45, 0, -24], [-40.5, 0, -20], [-25, 0, -30.5], [28, 0, -30.5]];
+    [-10, -0.75, -9], [10, -0.15, 13], [20, 0, -13], [-19, -0.75, -4.5], [-1, 0, -20], [45, 0, -24], [-40.5, 0, -20], [-25, 0, -30.5], [28, 0, -30.5], [72, 0, -23], [55, 0, 17], [72, 0, 47]];
   const flags = { A: [0, 0, 40], B: [0, 0, -31] };
 
   const nav = buildNav(world, {
     half: {},
     centre: {
+      ...Object.fromEntries([55, 72].flatMap(x =>
+        [-43, -33, -23, -13, -3, 7, 17, 27, 37, 47, 53].map(z => [`quay_${x}_${z}`, [x, 0, z]]))),
+      quay_cross_n: [64, 0, -42], quay_cross_mid: [64, 0, 8], quay_cross_s: [64, 0, 53],
+      quay_gate_n: [49, 0, -30], quay_gate_mid: [49, 0, -6.5],
+      quay_gate_s: [43, 0, 37], quay_gate_s2: [50, 0, 37],
+      service_s: [-51.5, 0, 28], service_m: [-52, 0, 18], service_n: [-52, 0, 7],
+      service_slip: [-52, FB, 1], service_dock: [-52, FB, -7],
+      load_w: [-6, 0, 50], load_e: [6, 0, 50],
+      pier_w: [-6, 0, -39], pier_e: [6, 0, -39],
       // attacker spawn + lobbies
       s1: [-6, 0, 42], s2: [0, 0, 42], s3: [6, 0, 42], s4: [0, 0, 37.5], sw: [-9, 0, 38.2], se: [9, 0, 38.2], wd: [-12, 0, 38.2], ed: [12, 0, 38.2],
       bl1: [-17, 0, 38], bl2: [-24, 0, 32], bl3: [-33, 0, 29], bl4: [-40, 0, 32], bl5: [-44.8, 0, 26.5], bl6: [-18, 0, 27],
@@ -315,7 +364,7 @@ export function build(world, scene) {
       a_dw: [27.5, 0, -10.25], a_pw: [27.5, 0, -2.25], a1: [31, 0, -12], a2: [33, 0, -4.5], a3: [41, 0, -10.5], a4: [40, 0, -2.6], a5: [35, 0, 2],
       a6: [32, 0, 4.5], a7: [46, 0, -17], a8: [34, 0, -14], a9: [46.5, 0, -6], gs_b: [45.3, 0, -15.3], st_t: [39, GY, -15.3], gt1: [35, GY, -17.5], gt2: [29, GY, -17.5],
     },
-    links: [['bm3', 'b_in'], ['cl_d', 'b_cl'], ['bb_t', 'b_bk'], ['m3', 'mn'], ['cw0', 'cw_t'], ['g_l', 'cw_e'], ['gs_b', 'st_t'], ['lk_d', 'b_ld'],
+    links: [['service_n', 'service_slip'], ['bm3', 'b_in'], ['cl_d', 'b_cl'], ['bb_t', 'b_bk'], ['m3', 'mn'], ['cw0', 'cw_t'], ['g_l', 'cw_e'], ['gs_b', 'st_t'], ['lk_d', 'b_ld'],
       ['bm_p', 'cl1'], ['g_d', 'a_dw'], ['m_off', 'off1'], ['m2', 'm_off'], ['wd', 'bl1'], ['ed', 'al2']],
     oneWay: [['cw_e', 'g_l'], ['gt1', 'a8'], ['gt2', 'a1']],
     noAuto: ['st_', 'gt', 'cw_'],
@@ -335,6 +384,6 @@ export function build(world, scene) {
       ],
     },
     env: { ambient: 'motes', dust: '#e9e4d8', cloud: '#ffffff', top: '#4f8fd0', mid: '#b8d6ea', bot: '#eef3f5', fog: '#d4e3ea', hemiSky: '#eef6ff', hemiGround: '#a79f8c', sun: '#fff4e2', sunI: 2.5 },
-    preview: { radius: 52, height: 30 },
+    preview: { radius: 77, height: 39 },
   };
 }

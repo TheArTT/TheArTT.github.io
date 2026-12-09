@@ -1,14 +1,14 @@
-// DRILL HALL — compact indoor training warehouse for 1v1 / 2v2.
-// 28 m (x, west-east) × 56 m (z, north-south), mirrored across z = 0 so both spawns get identical
+// DRILL HALL — indoor training warehouse for 1v1 / 2v2.
+// 72 m (x, west-east) × 84 m (z, north-south), mirrored across z = 0 so both spawns get identical
 // travel times, cover heights and sightlines. Lanes: west flank x∈[-14,-7] (plywood CQB),
 // centre x∈[-7,7] (angled blockers + central watchtower), east flank x∈[7,14] (steel containers).
 // Cover heights: 1.05 m crouch cover, 1.40 m half cover, 3.0 m line-of-sight walls, 1.2×2.4 m doors.
 // Plywood / drywall can be shot through (reduced damage); concrete, steel and crates stop bullets.
 import { createKit, buildNav, mirrorList } from '../mapkit.js';
 
-export const info = { id: 'drill', name: 'DRILL HALL', blurb: 'Compact training warehouse for 1v1 / 2v2: plywood you can shoot through, a central tower.', size: 'SMALL', tags: ['1V1 · 2V2', 'WALLBANGS', 'TOWER'] };
+export const info = { id: 'drill', name: 'DRILL HALL', blurb: 'Training warehouse with a central tower, cargo halls and loading bays.', size: 'LARGE', tags: ['CARGO HALLS', 'WALLBANGS', 'TOWER'] };
 
-const W = 14, L = 28;            // half width, half length
+const W = 14, SHELL_W = 36, L = 28, SHELL_L = 42;
 const WALL = 3.0, CROUCH = 1.05, HALF = 1.4, DOOR_W = 1.2, DOOR_H = 2.4;
 
 export function build(world, scene) {
@@ -68,27 +68,27 @@ export function build(world, scene) {
 
   // ---------- shell (built once): slab, walls, trusses, roof with skylights
   B.rot = 0;
-  B.box([-W - 0.4, -0.4, -L - 0.4], [W + 0.4, 0, L + 0.4], 'slab');
+  B.box([-SHELL_W - 0.4, -0.4, -SHELL_L - 0.4], [SHELL_W + 0.4, 0, SHELL_L + 0.4], 'slab');
   for (const sx of [-1, 1]) {
-    const x0 = sx < 0 ? -W - 0.4 : W, x1 = sx < 0 ? -W : W + 0.4;
-    B.box([x0, 0, -L - 0.4], [x1, 3, L + 0.4], 'shellconc'); B.box([x0, 3, -L - 0.4], [x1, 14, L + 0.4], 'corrugated');
-    for (let z = -L + 4; z < L; z += 8) B.visual([sx < 0 ? -W : W - 0.04, 9, z - 1.6], [sx < 0 ? -W + 0.04 : W, 11, z + 1.6], 'skylight');   // clerestory
-    for (let z = -L; z <= L; z += 4) B.visual([sx < 0 ? -W : W - 0.35, 0, z - 0.2], [sx < 0 ? -W + 0.35 : W, 12.2, z + 0.2], 'truss');      // wall columns
+    const x0 = sx < 0 ? -SHELL_W - 0.4 : SHELL_W, x1 = sx < 0 ? -SHELL_W : SHELL_W + 0.4;
+    B.box([x0, 0, -SHELL_L - 0.4], [x1, 3, SHELL_L + 0.4], 'shellconc'); B.box([x0, 3, -SHELL_L - 0.4], [x1, 14, SHELL_L + 0.4], 'corrugated');
+    for (let z = -SHELL_L + 4; z < SHELL_L; z += 8) B.visual([sx < 0 ? -SHELL_W : SHELL_W - 0.04, 9, z - 1.6], [sx < 0 ? -SHELL_W + 0.04 : SHELL_W, 11, z + 1.6], 'skylight');   // clerestory
+    for (let z = -SHELL_L; z <= SHELL_L; z += 4) B.visual([sx < 0 ? -SHELL_W : SHELL_W - 0.35, 0, z - 0.2], [sx < 0 ? -SHELL_W + 0.35 : SHELL_W, 12.2, z + 0.2], 'truss');      // wall columns
   }
   for (const sz of [-1, 1]) {
-    const z0 = sz < 0 ? -L - 0.4 : L, z1 = sz < 0 ? -L : L + 0.4;
-    B.box([-W, 0, z0], [W, 3, z1], 'shellconc'); B.box([-W, 3, z0], [W, 14, z1], 'corrugated');
-    B.visual([-4, 7, sz < 0 ? -L : L - 0.04], [4, 11, sz < 0 ? -L + 0.04 : L], 'skylight');                                              // gable window
+    const z0 = sz < 0 ? -SHELL_L - 0.4 : SHELL_L, z1 = sz < 0 ? -SHELL_L : SHELL_L + 0.4;
+    B.box([-SHELL_W, 0, z0], [SHELL_W, 3, z1], 'shellconc'); B.box([-SHELL_W, 3, z0], [SHELL_W, 14, z1], 'corrugated');
+    B.visual([-4, 7, sz < 0 ? -SHELL_L : SHELL_L - 0.04], [4, 11, sz < 0 ? -SHELL_L + 0.04 : SHELL_L], 'skylight');                                              // gable window
   }
-  for (let z = -L + 2; z < L; z += 4) {
-    B.visual([-W, 12.2, z - 0.12], [W, 12.6, z + 0.12], 'truss');
-    for (let x = -W + 2; x < W; x += 3) B.visual([x - 0.06, 12.6, z - 0.06], [x + 0.06, 13.9, z + 0.06], 'truss');
-    B.visual([-W, 13.8, z - 0.1], [W, 14, z + 0.1], 'truss');
+  for (let z = -SHELL_L + 2; z < SHELL_L; z += 4) {
+    B.visual([-SHELL_W, 12.2, z - 0.12], [SHELL_W, 12.6, z + 0.12], 'truss');
+    for (let x = -SHELL_W + 2; x < SHELL_W; x += 3) B.visual([x - 0.06, 12.6, z - 0.06], [x + 0.06, 13.9, z + 0.06], 'truss');
+    B.visual([-SHELL_W, 13.8, z - 0.1], [SHELL_W, 14, z + 0.1], 'truss');
   }
-  for (const x of [-10, -3.5, 3.5, 10]) B.visual([x - 0.1, 12.6, -L], [x + 0.1, 12.8, L], 'truss');
-  for (const [a, b, m] of [[-W - 0.4, -9, 'roofsheet'], [-9, -6, 'skylight'], [-6, 6, 'roofsheet'], [6, 9, 'skylight'], [9, W + 0.4, 'roofsheet']]) B.visual([a, 14, -L - 0.4], [b, 14.3, L + 0.4], m);
+  for (const x of [-10, -3.5, 3.5, 10]) B.visual([x - 0.1, 12.6, -SHELL_L], [x + 0.1, 12.8, SHELL_L], 'truss');
+  for (const [a, b, m] of [[-SHELL_W - 0.4, -9, 'roofsheet'], [-9, -6, 'skylight'], [-6, 6, 'roofsheet'], [6, 9, 'skylight'], [9, SHELL_W + 0.4, 'roofsheet']]) B.visual([a, 14, -SHELL_L - 0.4], [b, 14.3, SHELL_L + 0.4], m);
   // hanging work lights over each lane
-  for (const x of [-10.5, 0, 10.5]) for (const z of [-22, -12, -4, 4, 12, 22]) {
+  for (const x of [-29, -10.5, 0, 10.5, 29]) for (const z of [-36, -22, -12, -4, 4, 12, 22, 36]) {
     B.visual([x - 0.6, 8.8, z - 0.2], [x + 0.6, 8.95, z + 0.2], 'lamp');
     B.visual([x - 0.02, 8.95, z - 0.02], [x + 0.02, 12.2, z + 0.02], 'dark');
   }
@@ -178,18 +178,62 @@ export function build(world, scene) {
   for (const x of [-7, 7]) B.box([x - 0.45, 0, -0.45], [x + 0.45, 12.2, 0.45], 'shellconc');
   crate([-12.0, 0, -0.7], [-10.8, 0, 0.7], HALF); crate([10.8, 0, -0.7], [12.0, 0, 0.7], HALF);
 
+  // Side aisles wrap the training lanes, with cover staggered along both walls.
+  for (const x of [-17, 17]) for (const z of [-18, -6, 6, 18]) {
+    crate([x - 1.2, 0, z - 0.7], [x + 1.2, 0, z + 0.7], HALF);
+  }
+  // Cargo halls on the sides and vehicle loading bays behind each team.
+  for (const rot of [0, 'mz']) {
+    B.rot = rot;
+    for (const sx of [-1, 1]) {
+      const x = sx * 27;
+      for (const z of [-8, -23, -35]) {
+        B.box([x - 2.4, 0, z - 3.2], [x + 2.4, 2.65, z + 3.2], sx < 0 ? 'contA' : 'contB');
+        floorPaint([x - 3.1, z - 3.9], [x + 3.1, z + 3.9], 'hazard');
+      }
+      partition('z', sx * 22, -39, -31, [-35], 'plywood');
+    }
+    for (const x of [-10, 10]) {
+      crate([x - 3, 0, -37], [x + 3, 0, -34], HALF);
+      floorPaint([x - 4, -39], [x + 4, -38.8], 'hazard');
+    }
+  }
+  // Maintenance stations along the outer loading walls.
+  for (const rot of [0, 'mz']) {
+    B.rot = rot;
+    for (const x of [-35, 35]) {
+      pallets([x - 0.65, 0, -41], [x + 0.65, 0, -39.5], 0.6);
+      B.box([x - 0.65, 0, -35], [x + 0.65, 1.15, -33.8], 'metal');
+      B.visual([x - 0.75, 1.15, -35.1], [x + 0.75, 1.27, -33.7], 'wood');
+      B.visual([x - 0.45, 1.27, -34.8], [x + 0.25, 1.64, -34.25], 'truckRed');
+      barrel(x, -31);
+    }
+  }
+  for (const rot of [0, 'mz']) {
+    B.rot = rot;
+    K.car([4, 0, -37.5], [6.2, 1.55, -33], 'z', 'carYellow');
+    partition('x', -32.5, -13, -7, [-10], 'plywood');
+    partition('x', -32.5, 8, 13, [], 'plywood');
+  }
+  B.rot = 0;
   const afkSpawns = K.afkBox(60);
   const { group, padRings } = K.finalize(scene, { leaf: '#5d9a3f' });
 
   const MZ = 'z';
   const teamA = [[-4, 0, -26], [4, 0, -26], [-1.5, 0, -23.6], [1.5, 0, -23.6], [-12.3, 0, -25.6], [12.3, 0, -25.6]];
   const teamSpawns = { A: teamA, B: teamA.map(p => [p[0], p[1], -p[2]]) };
-  const spawns = mirrorList([...teamA, [-12.8, 0, -8.4], [10.0, 0, -5.4], [-5.6, 0, -14.4], [5.6, 0, -15.2]], MZ);
+  const spawns = mirrorList([...teamA, [-12.8, 0, -8.4], [10.0, 0, -5.4], [-5.6, 0, -14.4], [5.6, 0, -15.2], [-33, 0, -14], [33, 0, -14], [0, 0, -39]], MZ);
   const flags = { A: [0, 0, -25.4], B: [0, 0, 25.4] };
 
   const nav = buildNav(world, {
     mirror: MZ,
     half: {
+      ...Object.fromEntries([-33, -21, 21, 33].flatMap(x =>
+        [-38, -28, -18, -8, -2].map(z => [`a_cargo_${x}_${z}`, [x, 0, z]]))),
+      ...Object.fromEntries([-12, 0, 12].flatMap(x =>
+        [-40, -30].map(z => [`a_loading_${x}_${z}`, [x, 0, z]]))),
+      a_aisle_w1: [-18.8, 0, -24], a_aisle_w2: [-19, 0, -14], a_aisle_w3: [-19, 0, -3],
+      a_aisle_e1: [18.8, 0, -24], a_aisle_e2: [19, 0, -14], a_aisle_e3: [19, 0, -3],
       a_sp1: [-4, 0, -26], a_sp2: [4, 0, -26], a_spc: [0, 0, -23.6],
       a_alw: [-12.3, 0, -26.3], a_alw_d: [-9.6, 0, -26.3], a_alw_s: [-12.5, 0, -23.4],
       a_ale: [12.3, 0, -26.3], a_ale_d: [9.6, 0, -26.3], a_ale_s: [12.5, 0, -23.4],
@@ -207,7 +251,7 @@ export function build(world, scene) {
   });
 
   return {
-    group, padRings, spawns, teamSpawns, flags, afkSpawns, nav, bounds: { minY: -15 }, mmBounds: { minX: -W - 0.4, maxX: W + 0.4, minZ: -L - 0.4, maxZ: L + 0.4 },
+    group, padRings, spawns, teamSpawns, flags, afkSpawns, nav, bounds: { minY: -15 }, mmBounds: { minX: -SHELL_W - 0.4, maxX: SHELL_W + 0.4, minZ: -SHELL_L - 0.4, maxZ: SHELL_L + 0.4 },
     env: { ambient: 'motes', dust: '#bdb6a8', cloud: '#ffffff', top: '#6f7884', mid: '#a9b0b8', bot: '#c9ccd0', fog: '#b8bcc2', hemiSky: '#f2f4f7', hemiGround: '#8a8174', sun: '#fff0d8', sunI: 1.7 },
     preview: { radius: 9, height: 7.5 },
   };

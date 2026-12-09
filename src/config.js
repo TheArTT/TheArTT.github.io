@@ -56,6 +56,12 @@ export const WEAPONS = {
     mag: 5, reload: 2.2, spreadHip: 0.085, spreadAds: 0.0004, bloomPerShot: 0, bloomMax: 0,
     recoilPitch: 0.03, recoilYaw: 0.004, adsFov: 0.27, moveSpread: 0.022, airSpread: 0.09, speedMul: 0.93,
   },
+  bazooka: {
+    id: 'bazooka', name: 'Bazooka', kind: 'primary', auto: false, rocket: true,
+    interval: 0.9, mag: 1, reload: 2.45, speedMul: 0.92,
+    spreadHip: 0, spreadAds: 0, bloomPerShot: 0, bloomMax: 0,
+    recoilPitch: 0.055, recoilYaw: 0.006, adsFov: 0.86, moveSpread: 0, airSpread: 0,
+  },
   pistol: {
     id: 'pistol', name: 'K-12 Sidearm', kind: 'secondary', auto: false,
     interval: 0.15, damage: 31, headMul: 1.8, falloffStart: 18, falloffEnd: 40, minDamage: 20,
@@ -87,9 +93,9 @@ export const WEAPONS = {
   },
 };
 
-export const PRIMARIES = ['rifle', 'smg', 'shotgun', 'sniper'];
+export const PRIMARIES = ['rifle', 'smg', 'shotgun', 'sniper', 'bazooka'];
 export const SECONDARIES = ['pistol', 'hcannon'];
-export const GUNS = ['rifle', 'smg', 'shotgun', 'sniper', 'pistol', 'hcannon'];
+export const GUNS = [...PRIMARIES, ...SECONDARIES];
 export const DEFAULT_LOADOUT = { primary: 'rifle', secondary: 'pistol' };
 
 export const KNIFE = {
@@ -100,6 +106,10 @@ export const KNIFE = {
 export const GRENADE = {
   max: 2, rechargeTime: 11, fuse: 1.5, throwSpeed: 19, upBoost: 4, radius: 6.8,
   maxDamage: 175, minFrac: 0.45, selfDamageMul: 0.5, restitution: 0.38, gravity: 19,
+};
+
+export const ROCKET = {
+  speed: 42, life: 3, radius: 5.2, maxDamage: 140, minFrac: 0.15, selfDamageMul: 0.5,
 };
 
 export const BLINK = {
@@ -123,7 +133,7 @@ export const PLANT = {
   startMoney: 800, maxMoney: 9000, win: 3000, lossBase: 1900, lossStep: 500, lossMax: 2900,
   kill: 250, knifeKill: 600, plantBonus: 300, defuseBonus: 300, plantTeamBonus: 600,
   armourAbsorb: 0.5,
-  prices: { rifle: 2700, smg: 1300, shotgun: 1500, sniper: 4200, hcannon: 700, armour: 650, nade: 300, kit: 400 },
+  prices: { rifle: 2700, smg: 1300, shotgun: 1500, sniper: 4200, bazooka: 4800, hcannon: 700, armour: 650, nade: 300, kit: 400 },
   maxNades: 2,
 };
 

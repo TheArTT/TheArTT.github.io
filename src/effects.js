@@ -246,6 +246,19 @@ export class Effects {
     for (let i = 0; i < n; i++) this.smoke([p[0] + dir[0] * 0.15 * i, p[1] + dir[1] * 0.15 * i, p[2] + dir[2] * 0.15 * i], [dir[0] * 0.8 + (Math.random() - 0.5) * 0.3, 0.35 + Math.random() * 0.2, dir[2] * 0.8 + (Math.random() - 0.5) * 0.3], '#d9d4cc', 0.5 + Math.random() * 0.4, heavy ? 0.16 : 0.1, 3, heavy ? 0.32 : 0.2);
   }
 
+  rocketLaunch(p, dir, local) {
+    if (!local) this.muzzleFlash(p, 1.15);
+    this.muzzleSmoke(p, dir, true);
+    this.sparks(p, 12, dir, '#ffd17c', 5);
+  }
+
+  rocketTrail(p, dir) {
+    const exhaust = p.map((v, i) => v - dir[i] * 0.26);
+    this.glow.add(exhaust, dir.map(v => -v * 2.8), '#fff4af', 0.09, 0.32, { grav: 0, drag: 3 });
+    this.glow.add(exhaust, dir.map(v => -v * 1.8), '#ff6a22', 0.18, 0.46, { grav: -0.5, drag: 3 });
+    this.smoke(exhaust, [-dir[0] * 0.8, 0.45, -dir[2] * 0.8], '#89827d', 0.82, 0.38, 2.6, 0.58);
+  }
+
   hole(p, normal, size = 1) {
     if (!normal || (normal[0] === 0 && normal[1] === 0 && normal[2] === 0)) return;
     const i = this.holeNext; this.holeNext = (this.holeNext + 1) % this.maxHoles;
@@ -286,10 +299,12 @@ export class Effects {
   }
   trail(p, color) { this.glow.add(p, [(Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4], color, 0.35, 0.12, { grav: 0, drag: 2 }); }
 
-  explosion(p, big = false) {
+  explosion(p, big = false, impactNormal) {
+    const rocket = impactNormal !== undefined;
     const b = this.booms[this.boomNext]; this.boomNext = (this.boomNext + 1) % this.booms.length;
-    b.obj.position.set(p[0], p[1], p[2]); b.obj.visible = true; b.life = b.max; b.big = big;
-    const K = big ? 2.4 : 1;
+    b.obj.position.set(p[0], p[1], p[2]); b.obj.visible = true; b.life = b.max; b.size = rocket ? 1.35 : big ? 2.2 : 1;
+    b.obj.material.color.set(rocket ? '#ffe6ad' : '#ffb04a');
+    const K = rocket ? 1.55 : big ? 2.4 : 1;
     // fireball core + embers
     for (let i = 0; i < 26 * K; i++) {
       const a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1, s = (3 + Math.random() * 6) * K, r = Math.sqrt(1 - u * u);
@@ -305,7 +320,19 @@ export class Effects {
     // shock ring on the ground + scorch mark
     const r = this.rings[this.ringNext]; this.ringNext = (this.ringNext + 1) % this.rings.length;
     r.obj.material.color.set('#ffcf8a'); r.obj.position.set(p[0], p[1] + 0.15, p[2]); r.obj.visible = true; r.life = r.max = 0.35; r.grow = big ? 16 : 7;
-    this.hole([p[0], p[1] - 0.25, p[2]], [0, 1, 0], big ? 26 : 11);
+    r.obj.rotation.set(Math.PI / 2, 0, 0);
+    if (rocket) {
+      r.grow = 10;
+      this.muzzleFlash(p, 3.2);
+      if (impactNormal && Math.hypot(...impactNormal) > 0) {
+        _n.set(...impactNormal);
+        r.obj.quaternion.setFromUnitVectors(_z, _n);
+        r.obj.position.set(...p).addScaledVector(_n, 0.12);
+        this.hole(p, impactNormal, 18);
+      }
+    } else {
+      this.hole([p[0], p[1] - 0.25, p[2]], [0, 1, 0], big ? 26 : 11);
+    }
     this.light.position.set(p[0], p[1] + 0.5, p[2]);
     this.light.intensity = big ? 140 : 60; this.lightTime = big ? 0.5 : 0.25; this.lightMax = this.light.intensity;
   }
@@ -313,6 +340,7 @@ export class Effects {
   ring(p, color = '#7ff8ff', particles = true) {
     const r = this.rings[this.ringNext]; this.ringNext = (this.ringNext + 1) % this.rings.length;
     r.obj.material.color.set(color);
+    r.obj.rotation.set(Math.PI / 2, 0, 0);
     r.obj.position.set(p[0], p[1], p[2]); r.obj.visible = true; r.life = r.max = 0.45; r.grow = 2.5;
     if (particles) for (let i = 0; i < 30; i++) {
       const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 3;
@@ -367,7 +395,7 @@ export class Effects {
     for (const f of this.flashes) if (f.life > 0) { f.life -= dt; if (f.life <= 0) f.obj.visible = false; }
     for (const b of this.booms) if (b.life > 0) {
       b.life -= dt; const k = Math.max(0, b.life / b.max);
-      b.obj.scale.setScalar((1 + (1 - k) * 3.5) * (b.big ? 2.2 : 1)); b.obj.material.opacity = k * 0.85;
+      b.obj.scale.setScalar((1 + (1 - k) * 3.5) * b.size); b.obj.material.opacity = k * 0.85;
       if (b.life <= 0) b.obj.visible = false;
     }
     for (const r of this.rings) if (r.life > 0) {

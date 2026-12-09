@@ -5,6 +5,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt
 export const ICONS = {
   rifle: '<svg viewBox="0 0 64 24"><path d="M2 9h34l3-3h10v3h13v4H49l-2 2H35l-3 7h-6l2-7h-6l-3 5h-6l2-5H2z"/></svg>',
   pistol: '<svg viewBox="0 0 40 28"><path d="M3 4h32v7H17l-3 13H6l3-13H3z"/></svg>',
+  bazooka: '<svg viewBox="0 0 80 22"><path d="M2 5h9v2h51V4h15v11H62v-2H44l-4 8h-7l2-8H20l-5 5H8l4-5H2zm64 2v5h7V7z" fill-rule="evenodd"/></svg>',
   sniper: '<svg viewBox="0 0 80 22"><path d="M1 9h6l2-2h26V4h18v3h6v2h20v3H58l-3 2H40l-3 6h-5l1-6h-8l-4 5h-6l3-5H9L7 13H1z"/></svg>',
   smg: '<svg viewBox="0 0 56 26"><path d="M2 8h8V5h6v3h20l2-2h8v3h8v4h-8l-2 2h-6l-1 10h-6l1-10h-4l-3 6h-6l2-6H16v2h-4v-2H2z"/></svg>',
   shotgun: '<svg viewBox="0 0 84 20"><path d="M1 6h50v-2h30v4H51v2h22v4H51l-2 1H34l-3 5h-6l2-5H19l-4 3H3l2-4H1z"/></svg>',

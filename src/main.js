@@ -195,7 +195,7 @@ $('invert').checked = settings.invert; $('invert').onchange = () => { settings.i
 let loadout = { ...DEFAULT_LOADOUT, ...store.get('loadout', {}) };
 if (!PRIMARIES.includes(loadout.primary)) loadout.primary = DEFAULT_LOADOUT.primary;
 if (!SECONDARIES.includes(loadout.secondary)) loadout.secondary = DEFAULT_LOADOUT.secondary;
-const WTAG = { rifle: 'ALL-ROUND', smg: 'FAST · CLOSE', shotgun: 'CLOSE · 1-PUMP', sniper: 'LONG · 1-TAP HEAD', pistol: 'QUICK', hcannon: 'HEAVY · 1-TAP HEAD' };
+const WTAG = { bazooka: 'ROCKETS · SPLASH', rifle: 'ALL-ROUND', smg: 'FAST · CLOSE', shotgun: 'CLOSE · 1-PUMP', sniper: 'LONG · 1-TAP HEAD', pistol: 'QUICK', hcannon: 'HEAVY · 1-TAP HEAD' };
 function paintLoadout() {
   const tile = (w, slot) => `<button type="button" class="lo-tile${loadout[slot] === w ? ' on' : ''}" data-w="${w}" data-slot="${slot}">${ICONS[w]}<span>${WEAPONS[w].name.toUpperCase()}</span><small>${WTAG[w]}</small></button>`;
   $('lo-primary').innerHTML = PRIMARIES.map(w => tile(w, 'primary')).join('');

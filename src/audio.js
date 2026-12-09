@@ -56,6 +56,12 @@ function tone(dest, t, dur, f0, f1, gain, type = 'sine') {
 export const sfx = {
   shot(weapon, pos) {
     const d = spatial(pos, 90); if (!d) return; const t = ctx.currentTime;
+    if (weapon === 'bazooka') {
+      noiseBurst(d, t, 0.45, 640, 0.7, 0.95);
+      noiseBurst(d, t + 0.035, 0.34, 2200, 1.4, 0.48);
+      tone(d, t, 0.28, 145, 35, 0.94, 'triangle');
+      return;
+    }
     if (weapon === 'sniper') {
       noiseBurst(d, t, 0.45, 900, 0.6, 1.2);
       noiseBurst(d, t, 0.12, 3800, 0.9, 0.5);
@@ -91,7 +97,7 @@ export const sfx = {
   reload(pos, weapon = 'rifle') {
     const d = spatial(pos, 20); if (!d) return; const t = ctx.currentTime;
     if (weapon === 'shotgun') { noiseBurst(d, t, 0.05, 2200, 3, 0.3); return; }
-    const dur = { rifle: 1.85, smg: 1.6, sniper: 2.2, pistol: 1.15, hcannon: 1.55 }[weapon] || 1.5;
+    const dur = { rifle: 1.85, smg: 1.6, sniper: 2.2, bazooka: 2.45, pistol: 1.15, hcannon: 1.55 }[weapon] || 1.5;
     noiseBurst(d, t + dur * 0.18, 0.05, 3000, 3, 0.4);            // mag out
     noiseBurst(d, t + dur * 0.62, 0.06, 2500, 3, 0.5);            // mag in
     tone(d, t + dur * 0.64, 0.03, 700, 500, 0.12, 'square');
@@ -115,9 +121,11 @@ export const sfx = {
   pad(pos) { const d = spatial(pos, 40); if (!d) return; const t = ctx.currentTime; tone(d, t, 0.35, 200, 1200, 0.3, 'sine'); },
   throw(pos) { const d = spatial(pos, 20); if (!d) return; noiseBurst(d, ctx.currentTime, 0.15, 1200, 0.8, 0.2); },
   bounce(pos) { const d = spatial(pos, 25); if (!d) return; tone(d, ctx.currentTime, 0.05, 900, 600, 0.15, 'square'); },
-  boom(pos) {
+  boom(pos, rocket = false) {
     const d = spatial(pos, 120); if (!d) return; const t = ctx.currentTime;
-    noiseBurst(d, t, 0.9, 300, 0.5, 1.2, 'lowpass'); tone(d, t, 0.7, 90, 25, 1.0, 'sine'); noiseBurst(d, t, 0.3, 2500, 0.5, 0.4);
+    noiseBurst(d, t, rocket ? 1.15 : 0.9, 300, 0.5, 1.2, 'lowpass');
+    tone(d, t, rocket ? 0.84 : 0.7, 90, 25, 1.0, 'sine');
+    noiseBurst(d, t, 0.3, 2500, 0.5, rocket ? 0.65 : 0.4);
   },
   door(pos, closing) {   // heavy hydraulic door: hiss + rumble + clunk
     const d = spatial(pos, 45); if (!d) return; const t = ctx.currentTime;

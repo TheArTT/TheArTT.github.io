@@ -338,6 +338,29 @@ function buildKnife(P) {
     hip: new THREE.Vector3(0.17, -0.15, -0.3), ads: new THREE.Vector3(0.17, -0.15, -0.3), scale: 0.64 };
 }
 
+function buildBazooka(P) {
+  const g = new THREE.Group();
+  const amber = M('bazookaAmber', '#ff962e', { emissive: '#ff6418', emissiveIntensity: 0.35 });
+  cylZ(g, 0.087, 0.78, P.metal, 0, 0.055, -0.25, 16);
+  cylZ(g, 0.108, 0.18, P.poly, 0, 0.055, 0.07, 8);
+  cylZ(g, 0.104, 0.045, amber, 0, 0.055, -0.48);
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.022, 8, 16), P.grey);
+  lip.position.set(0, 0.055, -0.65); g.add(lip);
+  cylZ(g, 0.082, 0.012, P.dark, 0, 0.055, -0.644);
+  box(g, 0.056, 0.055, 0.14, P.poly, -0.054, 0.153, -0.21);
+  box(g, 0.036, 0.024, 0.006, amber, -0.054, 0.157, -0.138);
+  box(g, 0.056, 0.13, 0.07, P.poly, 0, -0.064, 0, -0.2);
+  const hands = new THREE.Group(); g.add(hands);
+  box(hands, 0.065, 0.071, 0.076, P.glove, 0, -0.085, 0.015);
+  arm(hands, P, [0.01, -0.11, 0.055], [0.14, -0.24, 0.32]);
+  const left = new THREE.Group(); left.userData.keep = true; g.add(left);
+  box(left, 0.068, 0.07, 0.085, P.glove, -0.044, -0.065, -0.36);
+  arm(left, P, [-0.047, -0.088, -0.34], [-0.21, -0.23, -0.04]);
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.055, -0.675); g.add(muzzle);
+  return { g, left, muzzle, hip: new THREE.Vector3(0.22, -0.155, -0.37),
+    ads: new THREE.Vector3(0.043, -0.13, -0.31), scale: 0.72 };
+}
+
 // ------------------------------------------------------------------ throw rig (off-hand + grenade / blink disc)
 function buildThrowRig(P) {
   const g = new THREE.Group();
@@ -395,7 +418,7 @@ export class ViewModel {
     const rim = new THREE.DirectionalLight('#9fd0ff', 1.0); rim.position.set(-1.5, 0.5, -1); this.scene.add(rim);
     const P = palette(accent);
     this.holder = new THREE.Group(); this.scene.add(this.holder);
-    this.models = { rifle: buildRifle(P), sniper: buildSniper(P), pistol: buildPistol(P), knife: buildKnife(P), smg: buildSmg(P), shotgun: buildShotgun(P), hcannon: buildHcannon(P) };
+    this.models = { rifle: buildRifle(P), sniper: buildSniper(P), pistol: buildPistol(P), knife: buildKnife(P), smg: buildSmg(P), shotgun: buildShotgun(P), hcannon: buildHcannon(P), bazooka: buildBazooka(P) };
     for (const k in this.models) {
       const m = this.models[k];
       mergeByMaterial(m.g);
@@ -461,11 +484,11 @@ export class ViewModel {
   fire(weapon) {
     if (this.action === 'inspect') { this.action = null; this._resetParts(); }
     // [up kick, back kick, pitch kick, flash time]
-    const K = { pistol: [0.25, 0.9, 6, 0.045], hcannon: [0.55, 1.5, 13, 0.06], sniper: [0.4, 1.6, 9, 0.06], shotgun: [0.5, 2.0, 11, 0.07], smg: [0.08, 0.5, 1.8, 0.04], rifle: [0.12, 0.7, 2.6, 0.045] }[weapon] || [0.12, 0.7, 2.6, 0.045];
+    const K = { bazooka: [0.95, 3.1, 19, 0.12], pistol: [0.25, 0.9, 6, 0.045], hcannon: [0.55, 1.5, 13, 0.06], sniper: [0.4, 1.6, 9, 0.06], shotgun: [0.5, 2.0, 11, 0.07], smg: [0.08, 0.5, 1.8, 0.04], rifle: [0.12, 0.7, 2.6, 0.045] }[weapon] || [0.12, 0.7, 2.6, 0.045];
     const adsK = 1 - this.ads * 0.55;
     this.posSpring.kick((Math.random() - 0.5) * 0.06 * adsK, K[0] * adsK, K[1] * adsK);
     this.rotSpring.kick(K[2] * adsK, (Math.random() - 0.5) * 1.2 * adsK, (Math.random() - 0.5) * (weapon === 'hcannon' ? 4 : 1.6) * adsK);
-    this.flashT = K[3]; this.flashSize = weapon === 'shotgun' || weapon === 'hcannon' ? 0.2 : weapon === 'smg' ? 0.12 : weapon === 'rifle' ? 0.16 : 0.11;
+    this.flashT = K[3]; this.flashSize = weapon === 'bazooka' ? 0.38 : weapon === 'shotgun' || weapon === 'hcannon' ? 0.2 : weapon === 'smg' ? 0.12 : weapon === 'rifle' ? 0.16 : 0.11;
     if (weapon === 'pistol' || weapon === 'hcannon') this.slideKick = 0.06;
     if (weapon !== 'sniper' && weapon !== 'shotgun') this._ejectShell();
   }
@@ -600,13 +623,15 @@ export class ViewModel {
     this.holder.position.copy(pos);
     this.holder.rotation.set(rx, ry, rz);
 
-    if (this.flashT > 0 && m.eject) {
+    if (this.flashT > 0 && (m.eject || id === 'bazooka')) {
       this.flashT -= dt;
       this.holder.updateMatrixWorld(true);
       m.muzzle.getWorldPosition(this.flashSprite.position);
       this.flashSprite.visible = true; this.flashSprite.material.rotation = Math.random() * 6;
-      this.flashSprite.scale.setScalar(this.flashSize * (0.8 + Math.random() * 0.4));
-      this.flash.position.copy(this.flashSprite.position); this.flash.intensity = 5;
+      const fade = id === 'bazooka' ? Math.max(0, this.flashT / 0.12) : 1;
+      this.flashSprite.material.opacity = fade;
+      this.flashSprite.scale.setScalar(this.flashSize * (0.8 + Math.random() * 0.4) * (1.3 - fade * 0.3));
+      this.flash.position.copy(this.flashSprite.position); this.flash.intensity = 5 * fade;
     } else { this.flashSprite.visible = false; this.flash.intensity = 0; this.flashT = 0; }
 
     for (const s of this.shells) {
@@ -643,6 +668,13 @@ export class ViewModel {
       m.charge.position.z = m.chargeHome.z + pull * (smg ? 0.06 : 0.07);
       if (smg) m.left.position.x -= pull * 0.03;
       rot(pull * -0.06, pull * 0.05, pull * 0.1);
+    } else if (id === 'bazooka') {
+      const reach = smooth(0.18, 0.42, k) * (1 - smooth(0.52, 0.72, k));
+      const seat = smooth(0.55, 0.65, k) * (1 - smooth(0.65, 0.76, k));
+      m.left.position.set(-reach * 0.12, -reach * 0.2, reach * 0.42);
+      pos.y -= tilt * 0.07;
+      pos.z += seat * 0.04;
+      rot(tilt * 0.24 + seat * 0.09, tilt * 0.23, tilt * 0.52);
     } else if (id === 'sniper') {
       pos.y -= tilt * 0.03; rot(tilt * 0.1, tilt * 0.12, tilt * 0.42);
       // bolt open first, then mag swap, then close the bolt

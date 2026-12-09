@@ -87,6 +87,15 @@ export class Avatar {
     box(this.rifle, 0.075, 0.03, 0.3, plate, 0, -0.02, -0.38);
     box(this.rifle, 0.05, 0.14, 0.08, dark, 0, -0.11, -0.12);
     box(this.rifle, 0.05, 0.05, 0.06, dark, 0, 0.08, -0.1);
+    this.bazooka = group(this.gunPivot);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.085, 0.78, 8), plate);
+    tube.rotation.x = -Math.PI / 2;
+    tube.position.z = -0.29;
+    tube.castShadow = true;
+    this.bazooka.add(tube);
+    box(this.bazooka, 0.22, 0.22, 0.1, dark, 0, 0, -0.65);
+    box(this.bazooka, 0.24, 0.023, 0.1, mat('#ff9d35'), 0, 0.103, -0.65);
+    box(this.bazooka, 0.065, 0.17, 0.1, dark, 0, -0.11, -0.15);
     this.pistol = group(this.gunPivot);
     box(this.pistol, 0.05, 0.08, 0.24, dark, 0, 0, -0.26);
     box(this.pistol, 0.052, 0.02, 0.18, plate, 0, 0.045, -0.26);
@@ -206,7 +215,7 @@ export class Avatar {
 
     // ---- weapon + arms follow aim pitch
     if (st.weapon !== this.weapon) this.weapon = st.weapon;
-    for (const w of ['rifle', 'pistol', 'sniper', 'smg', 'shotgun', 'hcannon']) this[w].visible = st.weapon === w && !(this.meleeT > 0);
+    for (const w of ['rifle', 'pistol', 'sniper', 'smg', 'shotgun', 'hcannon', 'bazooka']) this[w].visible = st.weapon === w && !(this.meleeT > 0);
     this.knife.visible = st.weapon === 'knife' || this.meleeT > 0;
     this.kick = Math.max(0, this.kick - dt * 10);
     const aim = st.pitch - P.lean; // keep the gun on the aim line, compensating torso lean

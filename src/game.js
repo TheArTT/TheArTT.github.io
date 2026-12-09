@@ -1,6 +1,6 @@
 // Core game: players, combat, projectiles, match flow, networking glue and rendering.
 import * as THREE from 'three';
-import { SIM_DT, PLAYER, MOVE, WEAPONS, GRENADE, BLINK, MATCH, STREAKS, COLORS, KNIFE, PRIMARIES, SECONDARIES, GUNS, DEFAULT_LOADOUT, PLANT } from './config.js';
+import { SIM_DT, PLAYER, MOVE, WEAPONS, GRENADE, ROCKET, BLINK, MATCH, STREAKS, COLORS, KNIFE, PRIMARIES, SECONDARIES, GUNS, DEFAULT_LOADOUT, PLANT } from './config.js';
 import { World, rayBox } from './physics.js';
 import { buildMap, PLANT_MAPS } from './maps/index.js';
 import { Breakables } from './breakables.js';
@@ -83,6 +83,7 @@ export class Game {
       const far = [0, -40, 0];
       const a = this.spawnProjectile({ id: 'warm1', kind: 'nade', owner: 'x', pos: far, vel: [0, 0, 0], fuse: 0, auth: false });
       const b = this.spawnProjectile({ id: 'warm2', kind: 'blink', owner: 'x', pos: far, vel: [0, 0, 0], fuse: 0, auth: false, color: this.local.color });
+      const rocket = this.spawnProjectile({ id: 'warm3', kind: 'rocket', owner: 'x', pos: far, dir: [0, 0, -1], fuse: 0 });
       const vis = {};
       for (const k in this.vm.models) { vis[k] = this.vm.models[k].g.visible; this.vm.models[k].g.visible = true; }
       this.vm.flashSprite.visible = true;
@@ -93,7 +94,7 @@ export class Game {
       this.vm.flashSprite.visible = false;
       this.effects.setWarm(false);
       a.dead = true; b.dead = true;
-      for (const pr of [a, b]) { this.scene.remove(pr.mesh); this.projectiles.splice(this.projectiles.indexOf(pr), 1); }
+      for (const pr of [a, b, rocket]) { this.scene.remove(pr.mesh); this.projectiles.splice(this.projectiles.indexOf(pr), 1); }
     } catch (e) { console.warn('prewarm', e); }
   }
 
@@ -551,8 +552,12 @@ export class Game {
     const W = WEAPONS[p.weapon];
     if (W.shells && this.time < p.reloadUntil) { p.reloadUntil = 0; if (p.isLocal) this.vm.cancelReload(); }
     const eye = this.eyeOf(p);
-    const spread = this.spreadFor(p, adsAmt);
     const d0 = this.forward(yaw, pitch);
+    if (W.rocket) {
+      this._launchRocket(p, eye, d0, muzzle);
+      return;
+    }
+    const spread = this.spreadFor(p, adsAmt);
     const n = W.pellets || 1;
     const from = muzzle || eye;
     const ends = [], hits = new Map();
@@ -810,21 +815,89 @@ export class Game {
     if (this.net) this.net.send('blink', { id: p.id, a: from.map(r2), b: spot.map(r2) });
   }
 
+  _isVector(v) { return Array.isArray(v) && v.length === 3 && v.every(Number.isFinite); }
+
+  _validRocketId(id, from) { return typeof id === 'string' && id.startsWith(from + ':'); }
+
+  _launchRocket(p, eye, dir, muzzle) {
+    const id = this.selfId + ':' + this.nextProjId++;
+    this._spawnRocket(id, p, eye, dir, muzzle || eye, true);
+    p.mag.bazooka--;
+    p.nextShot = this.time + WEAPONS.bazooka.interval;
+    p.protectUntil = 0;
+    p.firedSinceSpawn = true;
+    if (this.net) this.net.send('rocket', { id, o: p.id, p: eye, d: dir, m: muzzle || eye });
+    this.reload(p);
+  }
+
+  _spawnRocket(id, owner, pos, dir, muzzle, auth) {
+    const pr = this.spawnProjectile({ id, kind: 'rocket', owner: owner.id, pos, dir, fuse: ROCKET.life, auth });
+    pr.offset = muzzle.map((x, i) => x - pos[i]);
+    pr.trailAt = 0;
+    pr.mesh.position.set(...muzzle);
+    this.effects.rocketLaunch(muzzle, dir, owner.isLocal);
+    sfx.shot('bazooka', owner.isLocal ? null : muzzle);
+    if (owner.isLocal) this.view.shake = Math.max(this.view.shake, 0.2);
+    else if (owner.avatar) owner.avatar.shoot();
+  }
+
+  _stepRocket(pr, dt) {
+    pr.fuse -= dt;
+    const distance = ROCKET.speed * dt;
+    const wall = this.world.raycast(...pr.pos, ...pr.dir, distance);
+    let impact = wall;
+    // The firing peer resolves player impacts. Other peers render the flight and receive the detonation.
+    if (pr.auth) {
+      const owner = this.players.get(pr.owner);
+      for (const p of this.players.values()) {
+        if (!p.alive || p.afk || p.id === pr.owner || (owner && !this.isEnemy(owner, p))) continue;
+        const { body, head } = this.hitboxes(p);
+        for (const bounds of [body, head]) {
+          const hit = rayBox(...pr.pos, ...pr.dir, ...bounds);
+          if (hit && hit.t <= distance && (!impact || hit.t < impact.t)) impact = hit;
+        }
+      }
+    }
+    pr.pos = pr.pos.map((v, i) => v + pr.dir[i] * (impact ? impact.t : distance));
+    if (impact || pr.fuse <= 0) {
+      pr.dead = true;
+      if (pr.auth) {
+        const normal = impact && impact === wall ? wall.normal : null;
+        this.explode(pr.pos, pr.owner, 'bazooka', normal);
+        if (this.net) this.net.send('boom', { id: pr.id, o: pr.owner, p: pr.pos, w: 'bazooka', n: normal });
+      }
+      return;
+    }
+    const visual = pr.pos.map((v, i) => v + pr.offset[i] * Math.max(0, 1 - pr.age / 0.09));
+    pr.mesh.position.set(...visual);
+    if (pr.age >= pr.trailAt) {
+      pr.trailAt += 0.02;
+      this.effects.rocketTrail(visual, pr.dir);
+    }
+  }
+
   spawnProjectile(pr) {
     if (!this._proj) {
       this._proj = {
         nadeGeo: new THREE.SphereGeometry(0.12, 10, 8), discGeo: new THREE.CylinderGeometry(0.2, 0.2, 0.05, 16),
+        rocketGeo: new THREE.ConeGeometry(0.115, 0.48, 10),
+        rocketMat: new THREE.MeshStandardMaterial({ color: '#383e52', emissive: '#ff7228', emissiveIntensity: 1.15 }),
         nadeMat: new THREE.MeshStandardMaterial({ color: '#384a2c', roughness: 0.6, emissive: '#ff3b1f', emissiveIntensity: 0.25 }), discMats: new Map(),
       };
     }
     const P = this._proj;
     let mat = P.nadeMat;
-    if (pr.kind !== 'nade') {
+    if (pr.kind === 'blink') {
       const col = pr.color || '#7ff8ff';
       if (!P.discMats.has(col)) P.discMats.set(col, new THREE.MeshBasicMaterial({ color: col }));
       mat = P.discMats.get(col);
     }
-    pr.mesh = new THREE.Mesh(pr.kind === 'nade' ? P.nadeGeo : P.discGeo, mat);
+    if (pr.kind === 'rocket') {
+      pr.mesh = new THREE.Mesh(P.rocketGeo, P.rocketMat);
+      pr.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...pr.dir));
+    } else {
+      pr.mesh = new THREE.Mesh(pr.kind === 'nade' ? P.nadeGeo : P.discGeo, mat);
+    }
     pr.mesh.position.set(...pr.pos);
     pr.mesh.castShadow = true;
     this.scene.add(pr.mesh);
@@ -835,6 +908,7 @@ export class Game {
 
   _stepProjectile(pr, dt) {
     pr.age += dt;
+    if (pr.kind === 'rocket') { this._stepRocket(pr, dt); return; }
     if (pr.kind === 'nade') {
       pr.fuse -= dt;
       if (pr.fuse <= 0) {
@@ -873,10 +947,13 @@ export class Game {
     if (pr.pos[1] < -20) pr.dead = true;
   }
 
-  explode(pos, ownerId) {
-    this.effects.explosion(pos);
-    sfx.boom(pos);
-    this.brk.blast(pos, GRENADE.radius, 260);
+  explode(pos, ownerId, weapon = 'grenade', normal = null) {
+    const rocket = weapon === 'bazooka';
+    const blast = rocket ? ROCKET : GRENADE;
+    this.effects.explosion(pos, rocket, rocket ? normal : undefined);
+    sfx.boom(pos, rocket);
+    this.brk.blast(pos, blast.radius, 260);
+    const src = rocket ? pos.map((v, i) => v + (normal?.[i] || 0) * 0.08) : [pos[0], pos[1] + 0.2, pos[2]];
     if (this.local.alive) {
       const lp = this.local.ms.pos;
       const d = Math.hypot(lp[0] - pos[0], lp[1] + 1 - pos[1], lp[2] - pos[2]);
@@ -887,20 +964,19 @@ export class Game {
       const pp = p.ms.pos;
       const c = [pp[0], pp[1] + 0.9, pp[2]];
       const d = Math.hypot(c[0] - pos[0], c[1] - pos[1], c[2] - pos[2]);
-      if (d > GRENADE.radius) continue;
-      const src = [pos[0], pos[1] + 0.2, pos[2]];
+      if (d > blast.radius) continue;
       const visible = [pp[1] + 0.3, pp[1] + 0.9, pp[1] + 1.6].some(y => this.world.lineOfSight(src, [pp[0], y, pp[2]]));
-      if (!visible && d > 3) continue;
-      const k = 1 - d / GRENADE.radius;
-      let dmg = GRENADE.maxDamage * (GRENADE.minFrac + (1 - GRENADE.minFrac) * k) * (visible ? 1 : 0.55);
-      if (p.id === ownerId) dmg *= GRENADE.selfDamageMul;
+      if (!visible && (rocket || d > 3)) continue;
+      const k = 1 - d / blast.radius;
+      let dmg = blast.maxDamage * (blast.minFrac + (1 - blast.minFrac) * k) * (visible ? 1 : 0.55);
+      if (p.id === ownerId) dmg *= blast.selfDamageMul;
       // knockback (nade jumps!)
       const dir = [c[0] - pos[0], c[1] - pos[1] + 0.6, c[2] - pos[2]];
       const dl = Math.hypot(...dir) || 1;
       const push = 14 * k;
       p.ms.vel[0] += dir[0] / dl * push; p.ms.vel[1] += dir[1] / dl * push; p.ms.vel[2] += dir[2] / dl * push;
       p.ms.onGround = false;
-      this.damage(p, Math.round(dmg), ownerId, 'grenade', false, pos);
+      this.damage(p, Math.round(dmg), ownerId, weapon, false, pos);
     }
   }
 
@@ -1108,7 +1184,23 @@ export class Game {
       if (this.plant && this.isHost) { const o = this.players.get(d.o); if (o && o.inv) o.inv.nades = Math.max(0, o.inv.nades - 1); }
       this.spawnProjectile({ id: d.id, kind: 'nade', owner: d.o, pos: d.p, vel: d.v, fuse: GRENADE.fuse + 0.6, auth: false });
     });
-    net.on('boom', (d) => {
+    net.on('rocket', (d, from) => {
+      const owner = this.players.get(d.o);
+      if (!owner || owner.owner !== from || !this._validRocketId(d.id, from)) return;
+      if (![d.p, d.d, d.m].every(v => this._isVector(v))) return;
+      const len = Math.hypot(...d.d);
+      if (Math.abs(len - 1) > 0.01) return;
+      this._spawnRocket(d.id, owner, d.p, d.d.map(v => v / len), d.m, false);
+    });
+    net.on('boom', (d, from) => {
+      if (d.w === 'bazooka') {
+        const owner = this.players.get(d.o);
+        if (!owner || owner.owner !== from || !this._validRocketId(d.id, from) || !this._isVector(d.p)) return;
+        if (d.n !== null && (!this._isVector(d.n) || Math.hypot(...d.n) > 1.01)) return;
+        for (const pr of this.projectiles) if (pr.id === d.id) pr.dead = true;
+        this.explode(d.p, d.o, 'bazooka', d.n);
+        return;
+      }
       for (const pr of this.projectiles) if (pr.id === d.id) pr.dead = true;
       this.explode(d.p, d.o);
     });
@@ -1342,7 +1434,7 @@ export class Game {
           const muzzle = this._vmMuzzleWorld();
           if (this.time - (L.lastShotT ?? -9) > (W.sprayReset || 0.3)) L.spray = 0;
           this.fire(L, aimYaw, aimPitch, this.adsAccuracy(L, this.view.ads), muzzle);
-          if (!W.auto || Math.random() < 0.35) this.effects.muzzleSmoke(muzzle, this.forward(aimYaw, aimPitch), !!(W.heavy || W.pellets || W.scope));
+          if (!W.rocket && (!W.auto || Math.random() < 0.35)) this.effects.muzzleSmoke(muzzle, this.forward(aimYaw, aimPitch), !!(W.heavy || W.pellets || W.scope));
           L.lastShotT = this.time;
           this.vm.fire(L.weapon);
           const [kp, ky] = this.recoilKick(W, L.spray || 0);
@@ -1433,6 +1525,7 @@ export class Game {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       if (pr.dead) { this.scene.remove(pr.mesh); this.projectiles.splice(i, 1); continue; }
+      if (pr.kind === 'rocket') continue;
       pr.mesh.position.set(...pr.pos);
       if (pr.hideT) { if (pr.age >= pr.hideT) { pr.mesh.visible = true; pr.hideT = 0; } }
       if (pr.kind === 'blink') { pr.mesh.rotation.y += dt * 12; pr.mesh.rotation.x = pr.normal && pr.normal[1] === 0 ? Math.PI / 2 : 0; }

@@ -267,7 +267,7 @@ async function start(mode) {
   initAudio(); setVolume(settings.volume);
   const opts = commonOpts();
   if (mode !== 'offline') {
-    const room = mode === 'create' ? randRoom() : code || randRoom();
+    const room = code || randRoom();
     status.textContent = joining ? `Looking for room ${room}…` : `Creating room ${room}…`;
     const local = params.has('local');
     const net = local ? new LocalNet() : new RtcNet();

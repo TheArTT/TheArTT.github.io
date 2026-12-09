@@ -93,9 +93,11 @@ try {
   await mobile.tap('#mode-seg [data-m="plant"]');
   await mobile.waitForSelector('#map-sel [data-map="saltworks"][aria-pressed="true"], #map-sel [data-map="sunstone"][aria-pressed="true"]');
   assert.equal(await mobile.$eval('.win', element => getComputedStyle(element).animationName), 'none');
+  await mobile.type('#room', 'myarena42');
   await mobile.tap('#create-room');
   await mobile.waitForFunction(() => Boolean(window.__hoptown.game?.roomCode));
   const room = await mobile.evaluate(() => window.__hoptown.game.roomCode);
+  assert.equal(room, 'MYARENA42');
   assert.equal(await mobile.evaluate(() => new URL(location.href).searchParams.get('room')), room);
 
   const guest = await browser.newPage();
@@ -110,7 +112,7 @@ try {
   await guest.click('#join-room');
   await guest.waitForFunction(() => window.__hoptown.game?.net.peerIds().length === 1);
   assert.equal(await guest.evaluate(() => window.__hoptown.game.roomCode), room);
-  console.log('Mobile: layout, reduced motion, Plant map compatibility, local room creation and invite join');
+  console.log('Mobile: layout, reduced motion, Plant map compatibility, custom room creation and invite join');
   await guest.close();
   await mobile.close();
 

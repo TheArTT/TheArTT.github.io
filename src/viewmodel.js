@@ -37,7 +37,17 @@ function palette(accent) {
     brass: M('brass', '#d9a441', { roughness: 0.3, metalness: 0.9 }),
     shell: M('shellRed', '#c8372d', { roughness: 0.5, metalness: 0.1 }),
     wood: M('gunWood', '#7a4a2a', { roughness: 0.6, metalness: 0.05 }),
+    rubber: M('rubber', '#111419', { roughness: 0.96, metalness: 0 }),
+    marking: M('marking', '#bac3ce', { roughness: 0.45, metalness: 0.45 }),
   };
+}
+
+function pin(parent, x, y, z, P) {
+  const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.003, 8), P.grey);
+  screw.rotation.x = Math.PI / 2;
+  screw.position.set(x, y, z);
+  parent.add(screw);
+  box(parent, 0.004, 0.001, 0.001, P.dark, x, y, z - 0.002);
 }
 
 function arm(parent, P, hand, elbow) {
@@ -86,9 +96,19 @@ function buildRifle(P) {
   box(g, 0.006, 0.024, 0.008, P.metal, 0, -0.05, 0.0, -0.2);         // trigger
   cylZ(g, 0.016, 0.11, P.metal, 0, 0.03, 0.18);                      // buffer tube
   box(g, 0.054, 0.085, 0.13, P.poly, 0, 0.012, 0.28);                // stock
-  box(g, 0.05, 0.02, 0.1, P.poly, 0, 0.064, 0.27);                   // cheek rest
+  box(g, 0.054, 0.025, 0.12, P.rubber, 0, 0.064, 0.27);              // cheek rest
+  box(g, 0.058, 0.024, 0.04, P.rubber, 0, -0.025, 0.37);             // recoil pad
+  for (const z of [0.19, 0.23, 0.27]) box(g, 0.004, 0.025, 0.008, P.metal, 0.03, 0.012, z); // stock adjustment slots
   box(g, 0.058, 0.096, 0.022, P.accent, 0, 0.01, 0.35);              // butt pad
   box(g, 0.03, 0.07, 0.035, P.poly, 0, -0.035, -0.4);                // foregrip
+  // Two-point sling loops and visible receiver pins add small hardware details.
+  for (const [x, z] of [[-0.045, 0.14], [0.045, -0.32]]) {
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0025, 5, 10), P.grey);
+    loop.position.set(x, -0.005, z);
+    loop.rotation.y = Math.PI / 2;
+    g.add(loop);
+  }
+  for (const z of [0.02, -0.14]) pin(g, 0.04, 0.01, z, P);
   const charge = box(g, 0.034, 0.012, 0.022, P.grey, 0, 0.07, 0.1);  // charging handle
   charge.userData.keep = true;
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.032, -0.73); g.add(muzzle);
@@ -141,7 +161,16 @@ function buildSniper(P) {
   box(g, 0.054, 0.12, 0.03, P.accent, 0, 0.0, 0.49);
   box(g, 0.046, 0.025, 0.12, P.grey, 0, 0.066, 0.36);                  // cheek riser
   // folded bipod
-  for (const sd of [-1, 1]) box(g, 0.01, 0.01, 0.2, P.metal, sd * 0.022, -0.02, -0.55);
+  for (const sd of [-1, 1]) {
+    box(g, 0.012, 0.018, 0.23, P.metal, sd * 0.026, -0.025, -0.55);
+    box(g, 0.018, 0.025, 0.035, P.poly, sd * 0.026, -0.025, -0.45);
+    box(g, 0.017, 0.012, 0.045, P.rubber, sd * 0.026, -0.025, -0.66);
+  }
+  // Scope focus ring and a reinforced adjustable cheek pad.
+  cylZ(g, 0.035, 0.035, P.metal, 0, 0.115, -0.22, 16);
+  cylZ(g, 0.037, 0.012, P.poly, 0, 0.115, -0.24, 16);
+  box(g, 0.065, 0.018, 0.17, P.rubber, 0, 0.075, 0.35);
+  for (const z of [0.29, 0.33, 0.37, 0.41]) box(g, 0.067, 0.003, 0.012, P.dark, 0, 0.085, z);
   // bolt (pivots around the bore axis, slides back)
   const bolt = new THREE.Group(); bolt.position.set(0, 0.04, 0.1); g.add(bolt);
   box(bolt, 0.055, 0.012, 0.012, P.grey, 0.04, 0, 0);
@@ -174,7 +203,9 @@ function buildPistol(P) {
   box(slide, 0.008, 0.012, 0.008, P.dark, 0.011, 0.063, 0.035);
   cylZ(g, 0.009, 0.02, P.dark, 0, 0.035, -0.17, 10);                   // barrel crown
   box(g, 0.04, 0.03, 0.19, P.poly, 0, 0.0, -0.055);                    // frame
-  box(g, 0.036, 0.008, 0.06, P.dark, 0, -0.018, -0.12);                // rail
+  box(g, 0.036, 0.012, 0.075, P.metal, 0, -0.018, -0.12);              // accessory rail
+  for (let i = 0; i < 4; i++) box(g, 0.038, 0.003, 0.006, P.dark, 0, -0.01, -0.145 + i * 0.017);
+  box(g, 0.052, 0.012, 0.07, P.rubber, 0, -0.14, 0.036, -0.24);        // flared magazine base
   box(g, 0.04, 0.125, 0.055, P.poly, 0, -0.072, 0.03, -0.24);         // grip
   for (let i = 0; i < 4; i++) box(g, 0.042, 0.006, 0.04, P.dark, 0, -0.04 - i * 0.022, 0.03 + i * 0.005, -0.24);
   const mag = new THREE.Group(); g.add(mag);
@@ -220,6 +251,8 @@ function buildSmg(P) {
   box(g, 0.008, 0.006, 0.06, P.metal, 0, -0.05, -0.04);             // guard
   box(g, 0.006, 0.022, 0.008, P.metal, 0, -0.04, -0.035, -0.2);
   box(g, 0.032, 0.075, 0.034, P.poly, 0, -0.035, -0.31);            // vertical foregrip
+  box(g, 0.038, 0.012, 0.12, P.rubber, 0, -0.075, -0.31);           // textured foregrip base
+  for (let i = 0; i < 4; i++) box(g, 0.04, 0.003, 0.01, P.dark, 0, -0.06 + i * 0.012, -0.34);
   for (const sd of [-1, 1]) box(g, 0.008, 0.008, 0.2, P.metal, sd * 0.021, 0.022, 0.14);  // wire stock
   box(g, 0.052, 0.072, 0.016, P.poly, 0, 0.012, 0.245);
   box(g, 0.054, 0.014, 0.018, P.accent, 0, 0.05, 0.245);
@@ -260,6 +293,13 @@ function buildShotgun(P) {
   const pump = new THREE.Group(); g.add(pump);
   box(pump, 0.068, 0.056, 0.18, P.wood, 0, 0.008, -0.4);
   for (let i = 0; i < 5; i++) box(pump, 0.07, 0.006, 0.012, P.dark, 0, 0.008 + (i % 2 ? 0.02 : -0.02), -0.34 - i * 0.03);
+  // Side saddle with brass-tipped spare shells.
+  for (let i = 0; i < 4; i++) {
+    const z = -0.16 - i * 0.046;
+    cylZ(g, 0.012, 0.075, P.shell, 0.045, 0.035, z, 8);
+    cylZ(g, 0.0125, 0.012, P.brass, 0.045, 0.035, z - 0.043, 8);
+    box(g, 0.006, 0.008, 0.018, P.dark, 0.05, 0.035, z + 0.02);
+  }
   const left = new THREE.Group(); pump.add(left);
   box(left, 0.064, 0.06, 0.08, P.glove, -0.006, -0.03, -0.4);
   box(left, 0.07, 0.02, 0.06, P.glove, -0.01, 0.02, -0.39, 0, 0, -0.5);
@@ -291,6 +331,10 @@ function buildHcannon(P) {
   cylZ(g, 0.012, 0.02, P.dark, 0, 0.04, -0.222, 10);
   box(g, 0.048, 0.036, 0.25, P.poly, 0, -0.002, -0.08);               // frame
   box(g, 0.044, 0.01, 0.08, P.dark, 0, -0.024, -0.16);                // rail
+  for (let i = 0; i < 5; i++) box(g, 0.046, 0.004, 0.008, P.metal, 0, -0.016, -0.19 + i * 0.016);
+  box(g, 0.034, 0.022, 0.055, P.poly, 0, 0.055, -0.055);             // compact optic housing
+  box(g, 0.026, 0.012, 0.008, P.lens, 0, 0.058, -0.085);
+  box(g, 0.014, 0.008, 0.012, P.dot, 0, 0.066, -0.086);
   box(g, 0.052, 0.14, 0.064, P.poly, 0, -0.082, 0.03, -0.22);         // grip
   for (let i = 0; i < 5; i++) box(g, 0.054, 0.006, 0.048, P.dark, 0, -0.04 - i * 0.022, 0.03 + i * 0.005, -0.22);
   box(g, 0.014, 0.024, 0.014, P.grey, 0, 0.05, 0.068, 0.4);          // hammer
@@ -343,6 +387,9 @@ function buildBazooka(P) {
   const amber = M('bazookaAmber', '#ff962e', { emissive: '#ff6418', emissiveIntensity: 0.35 });
   cylZ(g, 0.087, 0.78, P.metal, 0, 0.055, -0.25, 16);
   cylZ(g, 0.108, 0.18, P.poly, 0, 0.055, 0.07, 8);
+  for (const z of [-0.06, -0.12, -0.42, -0.47]) cylZ(g, 0.09, 0.018, P.dark, 0, 0.055, z, 16);
+  box(g, 0.06, 0.025, 0.31, P.poly, 0, 0.055, -0.24);              // reinforced sight rail
+  for (let i = 0; i < 10; i++) box(g, 0.065, 0.008, 0.012, P.metal, 0, 0.073, -0.39 + i * 0.034);
   cylZ(g, 0.104, 0.045, amber, 0, 0.055, -0.48);
   const lip = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.022, 8, 16), P.grey);
   lip.position.set(0, 0.055, -0.65); g.add(lip);

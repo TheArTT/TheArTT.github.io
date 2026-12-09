@@ -29,6 +29,7 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
   - Press **M** for the full-screen map.
 - **Bots:** 0–9 bots at Easy, Medium, Hard or Legendary. They pathfind, strafe, jump, throw grenades and knife you up close (see [Bot AI](#bot-ai))
 - **Multiplayer:** peer-to-peer, with no game server. Create a room and share the link (see [How multiplayer works](#how-multiplayer-works))
+- **Characters:** preview and choose Hopper, Rivet, Glitch, or Moss before spawning. The choice changes your appearance and carries over to your next match.
 
 ## How multiplayer works
 

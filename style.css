@@ -646,3 +646,50 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
   background: var(--grn);
 }
 #room-fullscreen[hidden] { display: none; }
+
+#character-picker {
+  width: min(880px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(16px, 3.5vw, 36px);
+  border: 1px solid #495763;
+  border-radius: 18px;
+  background: #10161c;
+  color: #edf2f4;
+  box-shadow: 0 24px 80px #0009;
+}
+#character-picker::backdrop { background: #080d13d9; }
+#character-title { margin: 0; font-size: clamp(23px, 4vw, 36px); }
+#character-picker p { margin: 6px 0 22px; color: #a7b3bd; }
+#character-options { min-width: 0; padding: 0; margin: 0; border: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.character-option { position: relative; display: flex; cursor: pointer; }
+.character-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.character-card {
+  display: grid;
+  align-content: start;
+  width: 100%;
+  padding: 10px;
+  gap: 5px;
+  border: 2px solid #394550;
+  border-radius: 12px;
+  background: #171f28;
+}
+.character-card canvas {
+  display: none;
+  width: 100%;
+  height: auto;
+  border-radius: 7px;
+  background: radial-gradient(ellipse at 50% 65%, color-mix(in srgb, var(--character-accent) 24%, #17212b), #0c1118 75%);
+}
+.portraits-ready .character-card canvas { display: block; }
+.character-card strong { font-size: 19px; }
+.character-card span { font-size: 13px; line-height: 1.35; color: #a7b3bd; }
+.character-option input:checked + .character-card { border-color: var(--character-accent); }
+.character-option input:checked + .character-card strong { color: var(--character-accent); }
+.character-option input:focus-visible + .character-card { outline: 2px solid #edf2f4; outline-offset: 3px; }
+.character-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.character-actions button { padding: 10px 16px; border: 1px solid #495763; border-radius: 8px; background: #171f28; color: #edf2f4; font-weight: 800; }
+#character-confirm { background: #ffb35c; border-color: #ffb35c; color: #10161c; }
+@media (max-width: 630px) {
+  #character-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .character-card canvas { max-height: 132px; object-fit: contain; }
+}

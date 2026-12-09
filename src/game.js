@@ -8,6 +8,7 @@ import { MODES, TEAMS, FLAG, other, resolveRules } from './modes.js';
 import { Minimap } from './minimap.js';
 import { makeMoveState, emptyInput, stepMovement, findFreeSpot } from './movement.js';
 import { Avatar } from './avatar.js';
+import { getCharacter } from './characters.js';
 import { ViewModel } from './viewmodel.js';
 import { Effects } from './effects.js';
 import { Hud } from './hud.js';
@@ -65,7 +66,7 @@ export class Game {
 
     this.plant = MODES[this.mode].plant && this.map.plant ? new PlantMode(this) : null;
     this.panelOpen = null;
-    this.local = this.addPlayer(this.selfId, { name: opts.name, isLocal: true, owner: this.selfId });
+    this.local = this.addPlayer(this.selfId, { name: opts.name, character: opts.character, isLocal: true, owner: this.selfId });
     this.vm = new ViewModel(this.local.color, renderer);
     if (opts.loadout) this.local.loadout = { primary: PRIMARIES.includes(opts.loadout.primary) ? opts.loadout.primary : 'rifle', secondary: SECONDARIES.includes(opts.loadout.secondary) ? opts.loadout.secondary : 'pistol' };
     if (this.teams && !this.net) this.local.team = 'A';
@@ -375,7 +376,7 @@ export class Game {
     if (p.avatar) {
       const vis = p.avatar.root.visible;
       p.avatar.dispose(this.scene);
-      p.avatar = new Avatar(this.displayColor(p), p.name);
+      p.avatar = new Avatar(this.displayColor(p), p.name, p.character);
       p.avatar.root.visible = vis;
       this.scene.add(p.avatar.root);
     }
@@ -400,9 +401,9 @@ export class Game {
     else if (!this.teams || !p.team) this._refreshAvatar(p);
   }
 
-  addPlayer(id, { name, color = this._chooseColor(), isBot = false, isLocal = false, owner, team = null }) {
+  addPlayer(id, { name, color = this._chooseColor(), character, isBot = false, isLocal = false, owner, team = null }) {
     const p = {
-      id, name, color, isBot, isLocal, owner, team,
+      id, name, color, isBot, isLocal, owner, team, character: getCharacter(character).id,
       ms: (isLocal || (isBot && owner === this.selfId)) ? makeMoveState([0, 0, 0]) : null,
       prevPos: [0, 0, 0], rpos: [0, -50, 0], rvel: [0, 0, 0], rc: false, rg: true, snaps: [],
       yaw: 0, pitch: 0, hp: PLAYER.maxHealth, alive: false, respawnAt: 0, protectUntil: 0,
@@ -413,7 +414,7 @@ export class Game {
       avatar: null,
     };
     if (!isLocal) {
-      p.avatar = new Avatar(this.displayColor(p), name);
+      p.avatar = new Avatar(this.displayColor(p), name, p.character);
       p.avatar.root.visible = false;
       this.scene.add(p.avatar.root);
     }
@@ -1110,9 +1111,8 @@ export class Game {
   _setupNet() {
     const net = this.net;
     this.roomCode = this.opts.roomCode;
-    const hello = (to) => net.send('hello', { n: this.local.name }, to);
-    hello();
-    net.onJoin((id) => { hello(id); if (this.isHost) { this._announceHost(id); this._sendSync(id); } });
+    this._sendHello();
+    net.onJoin((id) => { this._sendHello(id); if (this.isHost) { this._announceHost(id); this._sendSync(id); } });
     net.onLeave((id) => {
       const p = this.players.get(id);
       if (p) this.hud.feedText(`${p.name} left`, '#aaa');
@@ -1122,13 +1122,18 @@ export class Game {
       if (this.isHost && this.teams) this._balanceTeams();
     });
     net.on('hello', (d, from) => {
-      if (this.kicked.has(from)) return;
+      if (this.kicked.has(from) || typeof d?.n !== 'string') return;
+      const character = getCharacter(d.character).id;
       let p = this.players.get(from);
       if (!p) {
-        p = this.addPlayer(from, { name: d.n, owner: from });
+        p = this.addPlayer(from, { name: d.n, character, owner: from });
         this.hud.feedText(`${d.n} joined`, p.color);
         if (this.isHost && this.teams) this._balanceTeams();
         if (this.isHost && this.brk.list.length) net.send('brkall', this.brk.snapshot(), from);
+      } else if (p.character !== character) {
+        p.name = d.n;
+        p.character = character;
+        this._refreshAvatar(p);
       } else if (p.name !== d.n) {
         p.name = d.n;
         p.avatar.setName(d.n, this.displayColor(p));
@@ -1354,6 +1359,10 @@ export class Game {
     const peers = this.net.peerIds().length, h = this.players.get(this.hostId);
     const info = this.net.info();
     return { peers, host: this.isHost, hostName: this.isHost ? 'you' : (h ? h.name : '…'), ...info };
+  }
+
+  _sendHello(to) {
+    this.net.send('hello', { n: this.local.name, character: this.local.character }, to);
   }
 
   _sendRoster(force) {
@@ -1582,7 +1591,7 @@ export class Game {
       }
       if (this.isHost && this.time - this.lastRosterSend > 2) this._sendRoster();
       if (this.isHost && now() - (this.lastHostSend || 0) > 1) this._announceHost();
-      if (now() - (this.lastHello || 0) > 3) { this.lastHello = now(); this.net.send('hello', { n: this.local.name }); }
+      if (now() - (this.lastHello || 0) > 3) { this.lastHello = now(); this._sendHello(); }
       if (!this.isHost && now() - this.hostHeard > 6) this._hostLost();      // host silent: take over / pick next
       if (!this._lastPing || this.time - this._lastPing > 2) { this._lastPing = this.time; this.net.send('ping', now()); }
     }

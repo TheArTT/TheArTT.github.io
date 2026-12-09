@@ -75,9 +75,25 @@ try {
   await desktop.click('#quality-seg [data-q="low"]');
   await desktop.waitForSelector('#quality-seg [data-q="low"].on');
   await desktop.click('#play-bots');
+  await desktop.waitForSelector('#character-picker[open].portraits-ready');
+  const portraits = await desktop.$$eval('#character-options canvas', canvases => canvases.map(canvas => {
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let opaque = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] === 255) opaque++;
+    return opaque;
+  }));
+  assert.equal(portraits.length, 4);
+  assert(portraits.every(opaque => opaque > 1000), 'Each character has a rendered preview');
+  assert.equal(new Set(portraits).size, 4, 'The four previews have distinct silhouettes');
+  await desktop.click('#character-back');
+  assert.equal(await desktop.evaluate(() => window.__hoptown.game), null);
+  await desktop.click('#play-bots');
+  await desktop.click('.character-option:has(input[value="rivet"]) .character-card');
+  await desktop.click('#character-confirm');
   await desktop.waitForFunction(() => window.__hoptown.game?.mapId === 'sunstone' && window.__hoptown.game.mode === 'ctf');
   await desktop.waitForSelector('#menu', { hidden: true });
   assert.equal(await desktop.evaluate(() => window.__hoptown.game.rules.time), 300);
+  assert.equal(await desktop.evaluate(() => window.__hoptown.game.local.character), 'rivet');
   await desktop.close();
   console.log('Desktop: map and mode selection, rules, loadout, settings, solo launch');
 
@@ -95,6 +111,11 @@ try {
   assert.equal(await mobile.$eval('.win', element => getComputedStyle(element).animationName), 'none');
   await mobile.type('#room', 'myarena42');
   await mobile.tap('#create-room');
+  await mobile.waitForSelector('#character-picker[open]');
+  assert.equal(await mobile.$eval('input[name="character"]:checked', input => input.value), 'rivet');
+  await checkFit(mobile, '#character-picker');
+  await mobile.tap('.character-option:has(input[value="moss"]) .character-card');
+  await mobile.tap('#character-confirm');
   await mobile.waitForFunction(() => Boolean(window.__hoptown.game?.roomCode));
   const room = await mobile.evaluate(() => window.__hoptown.game.roomCode);
   assert.equal(room, 'MYARENA42');
@@ -110,8 +131,13 @@ try {
   assert.equal(await guest.evaluate(() => Boolean(window.__hoptown.game)), false);
   await guest.$eval('#room', (input, code) => { input.value = code; }, room);
   await guest.click('#join-room');
+  await guest.waitForSelector('#character-picker[open]');
+  await guest.click('.character-option:has(input[value="glitch"]) .character-card');
+  await guest.click('#character-confirm');
   await guest.waitForFunction(() => window.__hoptown.game?.net.peerIds().length === 1);
   assert.equal(await guest.evaluate(() => window.__hoptown.game.roomCode), room);
+  await guest.waitForFunction(() => [...window.__hoptown.game.players.values()].some(p => p.avatar?.character === 'moss'));
+  await mobile.waitForFunction(() => [...window.__hoptown.game.players.values()].some(p => p.avatar?.character === 'glitch'));
   console.log('Mobile: layout, reduced motion, Plant map compatibility, custom room creation and invite join');
   await guest.close();
   await mobile.close();
@@ -135,6 +161,8 @@ try {
   assert(await fallback.$eval('#menu', menu => menu.scrollTop > 100), 'Settings stays in view after selecting graphics quality');
   assert.equal(await fallback.$eval('#menu', menu => getComputedStyle(menu).backgroundColor), 'rgb(16, 22, 28)');
   await fallback.click('#play-bots');
+  await fallback.waitForSelector('#character-picker[open]');
+  await fallback.click('#character-confirm');
   await fallback.waitForFunction(() => window.__hoptown.game?.mapId === 'sunstone');
   console.log('Standard URL: setup stays usable and scrollable with the live preview unavailable');
   assert.deepEqual(errors, []);

@@ -1,6 +1,7 @@
 // Original blocky "hop-bot" character with a procedural, direction-aware animation rig.
 import * as THREE from 'three';
 import { mergeByMaterial, bakeVertexColors } from './merge.js';
+import { getCharacter } from './characters.js';
 
 const VC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 });
 
@@ -36,9 +37,11 @@ export function makeNameTag(text, color) {
 const POSE_KEYS = ['hipY', 'lean', 'side', 'twist', 'thL', 'thR', 'knL', 'knR', 'thLz', 'thRz'];
 
 export class Avatar {
-  constructor(color, name) {
+  constructor(color, name, characterId) {
+    const character = getCharacter(characterId);
+    this.character = character.id;
     this.color = color;
-    const suit = mat('#2a2f3a'), plate = mat(color), dark = mat('#14161b'), visor = mat('#0b0c10', color), joint = mat('#4b5262');
+    const suit = mat(character.suit), plate = mat(color), dark = mat('#14161b'), visor = mat('#0b0c10', color), joint = mat('#4b5262');
     this.root = new THREE.Group();
     this.body = group(this.root);                        // falls over on death
     this.hips = group(this.body, 0, 0.9, 0);
@@ -66,9 +69,32 @@ export class Avatar {
     this.head = group(this.torso, 0, 0.52, 0);
     box(this.head, 0.12, 0.08, 0.12, joint, 0, 0.03, 0);
     box(this.head, 0.36, 0.32, 0.36, suit, 0, 0.2, 0);
-    box(this.head, 0.32, 0.11, 0.04, visor, 0, 0.22, -0.18);
-    box(this.head, 0.38, 0.06, 0.38, plate, 0, 0.37, 0);
-    box(this.head, 0.04, 0.16, 0.04, plate, 0.13, 0.46, 0.06);
+    switch (character.id) {
+      case 'rivet':
+        box(this.head, 0.4, 0.08, 0.38, plate, 0, 0.33, 0);
+        box(this.head, 0.27, 0.07, 0.04, visor, 0, 0.23, -0.18);
+        box(this.head, 0.3, 0.09, 0.09, joint, 0, 0.125, -0.16);
+        for (const x of [-0.29, 0.29]) box(this.torso, 0.21, 0.16, 0.32, plate, x, 0.49, 0);
+        break;
+      case 'glitch':
+        for (const x of [-0.105, 0.105]) {
+          box(this.head, 0.13, 0.09, 0.045, visor, x, 0.24, -0.18);
+          box(this.head, 0.035, 0.15, 0.21, plate, x, 0.385, 0.06);
+        }
+        box(this.torso, 0.13, 0.13, 0.035, visor, 0, 0.32, -0.2).rotation.z = Math.PI / 4;
+        break;
+      case 'moss':
+        box(this.head, 0.4, 0.08, 0.41, suit, 0, 0.34, -0.025);
+        for (const x of [-0.17, 0.17]) box(this.head, 0.065, 0.24, 0.36, suit, x, 0.22, -0.04);
+        box(this.head, 0.24, 0.085, 0.04, visor, 0, 0.23, -0.18);
+        box(this.head, 0.22, 0.075, 0.065, dark, 0, 0.13, -0.18);
+        for (const x of [-0.12, 0.12]) box(this.torso, 0.16, 0.23, 0.08, suit, x, 0.32, -0.18);
+        break;
+      default:
+        box(this.head, 0.32, 0.11, 0.04, visor, 0, 0.22, -0.18);
+        box(this.head, 0.38, 0.06, 0.38, plate, 0, 0.37, 0);
+        box(this.head, 0.04, 0.16, 0.04, plate, 0.13, 0.46, 0.06);
+    }
     // arms (shoulder -> elbow), posed to hold the weapon
     this.arms = [];
     for (const sx of [-1, 1]) {

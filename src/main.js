@@ -8,6 +8,8 @@ import { ACTIONS, RISKY, loadBinds, buildMap, keyName } from './keybinds.js';
 import { setPanelKey } from './panels.js';
 import { DIFFICULTIES } from './bots.js';
 import { MenuPreview } from './preview.js';
+import { chooseCharacter } from './character-picker.js';
+import { getCharacter } from './characters.js';
 import { MAP_LIST, PLANT_MAPS } from './maps/index.js';
 import { MODES, RULE_OPTIONS, defaultRules, resolveRules, fmtTime, fmtLimit, timeOptions } from './modes.js';
 import { stepMovement, makeMoveState, emptyInput } from './movement.js';
@@ -239,7 +241,7 @@ function commonOpts() {
 
 function randRoom() { return Math.random().toString(36).slice(2, 7).toUpperCase(); }
 
-async function start(mode) {
+async function start(mode, pickCharacter = chooseCharacter) {
   const message = $('setup-status');
   message.textContent = '';
   const status = $('status');
@@ -263,8 +265,6 @@ async function start(mode) {
       return;
     }
   }
-  if (mode === 'offline') enterLockedFullscreen();
-  initAudio(); setVolume(settings.volume);
   const opts = commonOpts();
   if (mode !== 'offline') {
     const room = code || randRoom();
@@ -291,12 +291,26 @@ async function start(mode) {
     } finally {
       buttons.forEach(button => { button.disabled = false; });
     }
-    $('room').value = room;
     opts.net = net; opts.roomCode = room;
-    const url = new URL(location.href); url.searchParams.set('room', room);
-    history.replaceState(null, '', url);
     $('status').textContent = '';
   }
+  const character = await pickCharacter(store.get('character', null));
+  if (!character) {
+    opts.net?.leave();
+    startPreview();
+    return;
+  }
+  opts.character = character;
+  store.set('character', character);
+  if (opts.roomCode) {
+    $('room').value = opts.roomCode;
+    const url = new URL(location.href);
+    url.searchParams.set('room', opts.roomCode);
+    history.replaceState(null, '', url);
+  } else {
+    enterLockedFullscreen();
+  }
+  initAudio(); setVolume(settings.volume);
   if (game) game.dispose();
   preview.stop();
   game = new Game(renderer, opts);
@@ -638,6 +652,6 @@ setInterval(() => {
 
 // auto-start hooks for automated testing
 if (params.has('test')) {
-  window.__start = (mode) => start(mode);
+  window.__start = (mode) => start(mode, previous => getCharacter(previous).id);
   window.__mods = { stepMovement, makeMoveState, emptyInput };
 }

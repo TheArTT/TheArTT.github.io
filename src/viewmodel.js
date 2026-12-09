@@ -18,19 +18,37 @@ function cylZ(parent, r, len, mat, x, y, z, seg = 12) {
   const g = new THREE.CylinderGeometry(r, r, len, seg); g.rotateX(Math.PI / 2);
   const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); parent.add(m); return m;
 }
+function roundedBox(parent, w, h, d, material, x = 0, y = 0, z = 0, bevel = 0.005) {
+  const edge = Math.min(bevel, w / 4, h / 4, d / 4);
+  const shape = new THREE.Shape();
+  shape.moveTo(-w / 2 + edge, -h / 2 + edge);
+  shape.lineTo(w / 2 - edge, -h / 2 + edge);
+  shape.lineTo(w / 2 - edge, h / 2 - edge);
+  shape.lineTo(-w / 2 + edge, h / 2 - edge);
+  shape.closePath();
+  const depth = d - edge * 2;
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth, bevelEnabled: true, bevelThickness: edge, bevelSize: edge, bevelSegments: 2,
+  });
+  geometry.translate(0, 0, -depth / 2);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
 
 function palette(accent) {
   return {
-    poly: M('poly', '#1b1e24', { roughness: 0.7, metalness: 0.05 }),
-    metal: M('metal', '#3c434e', { roughness: 0.32, metalness: 0.75 }),
+    poly: M('poly', '#20242a', { roughness: 0.82, metalness: 0.02 }),
+    metal: M('metal', '#3c434e', { roughness: 0.28, metalness: 0.86 }),
     dark: M('dark', '#0c0d10', { roughness: 0.9 }),
     grey: M('grey', '#7d8696', { roughness: 0.45, metalness: 0.5 }),
-    accent: M('acc' + accent, accent, { emissive: accent, emissiveIntensity: 0.3, roughness: 0.4 }),
+    accent: M('acc' + accent, accent, { emissive: accent, emissiveIntensity: 0.08, roughness: 0.48 }),
     glove: M('glove', '#262a31', { roughness: 0.85, metalness: 0 }),
     sleeve: M('sleeve', '#3d4757', { roughness: 0.9, metalness: 0 }),
-    cuff: M('cuff' + accent, accent, { roughness: 0.6, metalness: 0, emissive: accent, emissiveIntensity: 0.15 }),
+    cuff: M('cuff' + accent, accent, { roughness: 0.75, metalness: 0, emissive: accent, emissiveIntensity: 0.05 }),
     lens: M('lens', '#7fd4ff', { transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.2 }),
     dot: M('dot', '#ff3040', { emissive: '#ff2030', emissiveIntensity: 3 }),
     blade: M('blade', '#dfe6ee', { roughness: 0.22, metalness: 0.85 }),
@@ -66,10 +84,10 @@ function arm(parent, P, hand, elbow) {
 // ------------------------------------------------------------------ rifle
 function buildRifle(P) {
   const g = new THREE.Group();
-  box(g, 0.074, 0.068, 0.34, P.metal, 0, 0.034, -0.06);              // upper receiver
-  box(g, 0.068, 0.05, 0.25, P.poly, 0, -0.022, -0.03);               // lower receiver
+  roundedBox(g, 0.074, 0.068, 0.34, P.metal, 0, 0.034, -0.06, 0.008);// upper receiver
+  roundedBox(g, 0.068, 0.05, 0.25, P.poly, 0, -0.022, -0.03, 0.006);// lower receiver
   box(g, 0.002, 0.022, 0.05, P.dark, 0.038, 0.04, -0.04);            // ejection port
-  box(g, 0.082, 0.074, 0.29, P.poly, 0, 0.03, -0.375);               // handguard
+  roundedBox(g, 0.082, 0.074, 0.29, P.poly, 0, 0.03, -0.375, 0.01);// handguard
   for (let i = 0; i < 4; i++) for (const s of [-1, 1]) box(g, 0.004, 0.018, 0.035, P.dark, s * 0.041, 0.03, -0.29 - i * 0.055);
   box(g, 0.084, 0.012, 0.2, P.accent, 0, -0.002, -0.38);             // accent band
   cylZ(g, 0.013, 0.16, P.metal, 0, 0.032, -0.6);                     // barrel
@@ -91,7 +109,7 @@ function buildRifle(P) {
   box(mag, 0.044, 0.08, 0.068, P.poly, 0, -0.17, -0.086, 0.32);
   box(mag, 0.046, 0.012, 0.072, P.accent, 0, -0.21, -0.072, 0.32);
   box(g, 0.058, 0.03, 0.085, P.poly, 0, -0.045, -0.1);                // mag well
-  box(g, 0.044, 0.11, 0.05, P.poly, 0, -0.09, 0.06, -0.3);           // pistol grip
+  roundedBox(g, 0.044, 0.11, 0.05, P.rubber, 0, -0.09, 0.06, 0.008);// pistol grip
   box(g, 0.008, 0.006, 0.07, P.metal, 0, -0.062, -0.01);             // trigger guard
   box(g, 0.006, 0.024, 0.008, P.metal, 0, -0.05, 0.0, -0.2);         // trigger
   cylZ(g, 0.016, 0.11, P.metal, 0, 0.03, 0.18);                      // buffer tube
@@ -130,9 +148,9 @@ function buildRifle(P) {
 // ------------------------------------------------------------------ sniper
 function buildSniper(P) {
   const g = new THREE.Group();
-  box(g, 0.07, 0.072, 0.46, P.metal, 0, 0.03, -0.04);                 // receiver
+  roundedBox(g, 0.07, 0.072, 0.46, P.metal, 0, 0.03, -0.04, 0.009);// receiver
   box(g, 0.072, 0.02, 0.4, P.accent, 0, -0.012, -0.06);                // accent chassis line
-  box(g, 0.078, 0.07, 0.3, P.poly, 0, 0.025, -0.36);                   // handguard
+  roundedBox(g, 0.078, 0.07, 0.3, P.poly, 0, 0.025, -0.36, 0.009);// handguard
   for (let i = 0; i < 5; i++) for (const sd of [-1, 1]) box(g, 0.004, 0.02, 0.03, P.dark, sd * 0.039, 0.03, -0.25 - i * 0.05);
   cylZ(g, 0.012, 0.5, P.metal, 0, 0.03, -0.72);                        // barrel
   for (let i = 0; i < 4; i++) box(g, 0.004, 0.004, 0.42, P.dark, Math.cos(i * 1.57) * 0.0115, 0.03 + Math.sin(i * 1.57) * 0.0115, -0.74);
@@ -193,7 +211,7 @@ function buildSniper(P) {
 function buildPistol(P) {
   const g = new THREE.Group();
   const slide = new THREE.Group(); g.add(slide);
-  box(slide, 0.042, 0.045, 0.215, P.metal, 0, 0.035, -0.06);
+  roundedBox(slide, 0.042, 0.045, 0.215, P.metal, 0, 0.035, -0.06, 0.006);
   box(slide, 0.044, 0.004, 0.15, P.accent, 0, 0.059, -0.07);
   for (let i = 0; i < 6; i++) for (const s of [-1, 1]) box(slide, 0.003, 0.03, 0.006, P.dark, s * 0.022, 0.035, 0.02 + i * 0.011 - 0.03);
   box(slide, 0.002, 0.018, 0.04, P.dark, 0.022, 0.04, -0.05);         // ejection port
@@ -202,7 +220,7 @@ function buildPistol(P) {
   box(slide, 0.008, 0.012, 0.008, P.dark, -0.011, 0.063, 0.035);       // rear sight
   box(slide, 0.008, 0.012, 0.008, P.dark, 0.011, 0.063, 0.035);
   cylZ(g, 0.009, 0.02, P.dark, 0, 0.035, -0.17, 10);                   // barrel crown
-  box(g, 0.04, 0.03, 0.19, P.poly, 0, 0.0, -0.055);                    // frame
+  roundedBox(g, 0.04, 0.03, 0.19, P.poly, 0, 0.0, -0.055, 0.006);// frame
   box(g, 0.036, 0.012, 0.075, P.metal, 0, -0.018, -0.12);              // accessory rail
   for (let i = 0; i < 4; i++) box(g, 0.038, 0.003, 0.006, P.dark, 0, -0.01, -0.145 + i * 0.017);
   box(g, 0.052, 0.012, 0.07, P.rubber, 0, -0.14, 0.036, -0.24);        // flared magazine base
@@ -230,11 +248,11 @@ function buildPistol(P) {
 // ------------------------------------------------------------------ SMG (Hornet)
 function buildSmg(P) {
   const g = new THREE.Group();
-  box(g, 0.07, 0.078, 0.3, P.metal, 0, 0.032, -0.1);                  // receiver
+  roundedBox(g, 0.07, 0.078, 0.3, P.metal, 0, 0.032, -0.1, 0.009);// receiver
   box(g, 0.072, 0.03, 0.26, P.poly, 0, -0.022, -0.08);                // lower
   box(g, 0.074, 0.012, 0.17, P.accent, 0, 0.075, -0.11);             // top accent
   box(g, 0.002, 0.02, 0.045, P.dark, 0.036, 0.04, -0.07);            // ejection port
-  box(g, 0.078, 0.062, 0.16, P.poly, 0, 0.03, -0.31);                // barrel shroud
+  roundedBox(g, 0.078, 0.062, 0.16, P.poly, 0, 0.03, -0.31, 0.008);// barrel shroud
   for (let i = 0; i < 3; i++) for (const sd of [-1, 1]) box(g, 0.004, 0.026, 0.022, P.dark, sd * 0.04, 0.03, -0.26 - i * 0.042);
   cylZ(g, 0.012, 0.08, P.metal, 0, 0.034, -0.43);
   cylZ(g, 0.019, 0.05, P.dark, 0, 0.034, -0.48, 8);                  // compensator
@@ -274,7 +292,7 @@ function buildSmg(P) {
 // ------------------------------------------------------------------ pump shotgun (Breacher-8)
 function buildShotgun(P) {
   const g = new THREE.Group();
-  box(g, 0.068, 0.086, 0.3, P.metal, 0, 0.032, -0.02);                // receiver
+  roundedBox(g, 0.068, 0.086, 0.3, P.metal, 0, 0.032, -0.02, 0.009);// receiver
   box(g, 0.07, 0.016, 0.24, P.accent, 0, -0.006, -0.02);              // accent band
   box(g, 0.002, 0.03, 0.08, P.dark, 0.035, 0.045, -0.04);             // ejection port
   box(g, 0.04, 0.006, 0.07, P.dark, 0, -0.012, -0.06);                // loading port
@@ -320,7 +338,7 @@ function buildShotgun(P) {
 function buildHcannon(P) {
   const g = new THREE.Group();
   const slide = new THREE.Group(); g.add(slide);
-  box(slide, 0.05, 0.058, 0.27, P.metal, 0, 0.04, -0.08);
+  roundedBox(slide, 0.05, 0.058, 0.27, P.metal, 0, 0.04, -0.08, 0.007);
   box(slide, 0.034, 0.006, 0.2, P.accent, 0, 0.071, -0.1);
   for (let i = 0; i < 3; i++) box(slide, 0.02, 0.004, 0.014, P.dark, 0, 0.072, -0.19 + i * 0.02);   // top ports
   for (let i = 0; i < 7; i++) for (const sd of [-1, 1]) box(slide, 0.003, 0.036, 0.006, P.dark, sd * 0.026, 0.04, 0.02 + i * 0.011 - 0.03);
@@ -329,7 +347,7 @@ function buildHcannon(P) {
   const fdot = new THREE.Mesh(new THREE.SphereGeometry(0.0025, 6, 6), P.dot); fdot.position.set(0, 0.08, -0.196); slide.add(fdot);
   box(slide, 0.009, 0.016, 0.01, P.dark, -0.013, 0.076, 0.045); box(slide, 0.009, 0.016, 0.01, P.dark, 0.013, 0.076, 0.045);
   cylZ(g, 0.012, 0.02, P.dark, 0, 0.04, -0.222, 10);
-  box(g, 0.048, 0.036, 0.25, P.poly, 0, -0.002, -0.08);               // frame
+  roundedBox(g, 0.048, 0.036, 0.25, P.poly, 0, -0.002, -0.08, 0.007);// frame
   box(g, 0.044, 0.01, 0.08, P.dark, 0, -0.024, -0.16);                // rail
   for (let i = 0; i < 5; i++) box(g, 0.046, 0.004, 0.008, P.metal, 0, -0.016, -0.19 + i * 0.016);
   box(g, 0.034, 0.022, 0.055, P.poly, 0, 0.055, -0.055);             // compact optic housing

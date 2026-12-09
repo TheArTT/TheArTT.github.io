@@ -1408,7 +1408,7 @@ export class Game {
     const inp = this.input;
     const L = this.local;
     const sens = (this.settings.sens || 1) * 0.0022 * (this.view.ads > 0.5 ? WEAPONS[L.weapon].adsFov * 0.85 : 1);
-    const inputActive = !this.paused && (document.pointerLockElement != null || this.cursorFree) || this.forceInput;
+    const inputActive = !this.chatOpen && ((!this.paused && (document.pointerLockElement != null || this.cursorFree)) || this.forceInput);
     if (inputActive && L.alive) {
       this.view.yaw -= inp.dx * sens;
       this.view.pitch -= inp.dy * sens * (this.settings.invert ? -1 : 1);

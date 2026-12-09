@@ -216,6 +216,13 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 .flame { width: 20px; height: 26px; background: #ff4a3d; border: 2px solid var(--k); clip-path: polygon(50% 0, 82% 35%, 100% 65%, 80% 100%, 20% 100%, 0 65%, 22% 40%, 40% 55%); }
 
 /* vitals (bottom-left) */
+#room-chat { position: absolute; z-index: 4; left: 14px; bottom: 184px; width: min(340px, calc(100vw - 28px)); color: #edf2f4; font-size: 13px; }
+#chat-messages { display: none; max-height: min(150px, 30vh); overflow: hidden; overflow-wrap: anywhere; background: rgba(16, 22, 28, .9); border-radius: 8px; padding: 6px 9px; }
+#chat-messages > div + div { margin-top: 4px; }
+#room-chat.recent #chat-messages:not(:empty), #room-chat.typing #chat-messages:not(:empty) { display: block; }
+#chat-input { pointer-events: auto; width: 100%; margin-top: 4px; padding: 8px 10px; border: 2px solid var(--y); border-radius: 8px; background: #10161c; color: inherit; font: inherit; }
+#chat-hint { display: table; margin-top: 4px; padding: 3px 7px; background: rgba(16, 22, 28, .9); border-radius: 5px; font-size: 10px; }
+#chat-hint:empty { display: none; }
 #vitals { position: absolute; left: 14px; bottom: 14px; width: 262px; border-radius: 12px; padding: 7px 12px 11px; }
 .hp-row { display: flex; align-items: baseline; gap: 7px; }
 .plus { font-size: 22px; font-weight: 900; }

@@ -300,6 +300,17 @@ async function start(mode) {
   if (game) game.dispose();
   preview.stop();
   game = new Game(renderer, opts);
+  resetChat();
+  if (game.net) {
+    const roomGame = game;
+    game.net.on('chat', (text, from) => {
+      if (game !== roomGame || roomGame.kicked.has(from) || from === roomGame.selfId) return;
+      const peer = roomGame.players.get(from);
+      if (!peer || peer.isBot || typeof text !== 'string' || text.length > chatInput.maxLength) return;
+      text = text.trim();
+      if (text) appendChat(peer.name, text);
+    });
+  }
   $('menu').style.display = 'none';
   game.hud.show(true);
   if (opts.roomCode) game.hud.feedText(`Online room ${opts.roomCode}. Press Esc to copy the invite link`, '#ffd60a');
@@ -320,8 +331,10 @@ async function start(mode) {
 }
 
 function leaveToMenu(msg = '') {
+  closeChat();
   $('room-fullscreen').hidden = true;
   if (game) { game.dispose(); game = null; }
+  resetChat();
   try { if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); } catch { }
   clearInterval(pauseTimer);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -356,18 +369,85 @@ if (params.get('room')) $('room-hint').textContent = 'You were invited to room '
 
 // ---------------------------------------------------------------- input
 const canvas = $('game');
+const chat = $('room-chat');
+const chatInput = $('chat-input');
+const chatMessages = $('chat-messages');
+let chatTimer;
+
+function resetChat() {
+  clearTimeout(chatTimer);
+  chat.classList.remove('recent');
+  chatMessages.replaceChildren();
+  chat.hidden = !game?.net;
+}
+
+function appendChat(name, text) {
+  const row = document.createElement('div');
+  const author = document.createElement('b');
+  author.textContent = name;
+  row.append(author, ': ' + text);
+  chatMessages.append(row);
+  if (chatMessages.childElementCount > 40) chatMessages.firstElementChild.remove();
+  chat.classList.add('recent');
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+  clearTimeout(chatTimer);
+  chatTimer = setTimeout(() => chat.classList.remove('recent'), 10000);
+}
+
+function openChat() {
+  game.chatOpen = true;
+  const input = game.input;
+  input.keys.clear();
+  input.pressed.clear();
+  input.mouseL = input.mouseR = input.clickL = false;
+  input.dx = input.dy = 0;
+  chat.classList.add('typing');
+  chatInput.hidden = false;
+  $('chat-hint').textContent = 'Enter to send · Esc to cancel';
+  chatInput.focus({ preventScroll: true });
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function closeChat() {
+  if (!game?.chatOpen) return;
+  game.chatOpen = false;
+  game.input.lastInput = performance.now();
+  chatInput.blur();
+  chatInput.value = '';
+  chatInput.hidden = true;
+  chat.classList.remove('typing');
+  $('chat-hint').textContent = chatKeyHint;
+}
+
+chatInput.addEventListener('input', () => {
+  if (game?.chatOpen) game.input.lastInput = performance.now();
+});
+chatInput.addEventListener('keydown', (e) => {
+  if (!game?.chatOpen || e.isComposing || e.keyCode === 229) return;
+  if (!['Enter', 'Escape', 'Tab'].includes(e.key)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.key === 'Tab' || e.repeat) return;
+  const text = chatInput.value.trim();
+  if (e.key === 'Enter' && text) {
+    game.net.send('chat', text);
+    appendChat(game.local.name, text);
+  }
+  closeChat();
+});
+
 function lock() {
   const fallback = () => { try { const r2 = canvas.requestPointerLock(); if (r2 && r2.catch) r2.catch(() => { }); } catch { } };
   try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); if (r && r.catch) r.catch(fallback); } catch { fallback(); }
 }
 canvas.addEventListener('click', () => {
-  if (!game || !$('room-fullscreen').hidden || document.pointerLockElement === canvas || $('pause').style.display === 'flex') return;
+  if (!game || game.chatOpen || !$('room-fullscreen').hidden || document.pointerLockElement === canvas || $('pause').style.display === 'flex') return;
   if (game.panelOpen) { game.setPanel(null); return; }   // click outside the buy/loadout panel closes it
   lock();
 });
 // mouse-driven buy / loadout panel
 $('panel').addEventListener('click', (e) => {
-  if (!game) return;
+  if (!game || game.chatOpen) return;
   if (e.target.closest('.gp-close')) { game.setPanel(null); return; }
   const it = e.target.closest('.gp-item[data-i]');
   if (it && !it.classList.contains('gp-off')) game._panelPick(+it.dataset.i);
@@ -375,6 +455,7 @@ $('panel').addEventListener('click', (e) => {
 document.addEventListener('pointerlockchange', () => {
   if (!game) return;
   if (document.pointerLockElement === canvas) { $('pause').style.display = 'none'; game.paused = false; }
+  else if (game.chatOpen) { closeChat(); }
   else if (!game.forceInput && !game.cursorFree) {
     game.input.keys.clear(); game.input.mouseL = false; game.input.mouseR = false;
     $('pause').style.display = 'flex';
@@ -437,14 +518,19 @@ $('plist').addEventListener('click', (e) => {
   renderPause();
 });
 document.addEventListener('mousemove', (e) => {
-  if (!game || document.pointerLockElement !== canvas) return;
+  if (!game || game.chatOpen || document.pointerLockElement !== canvas) return;
   game.input.lastInput = performance.now();
   // ignore occasional giant spikes some browsers produce
   if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
   game.input.dx += e.movementX; game.input.dy += e.movementY;
 });
 document.addEventListener('mousedown', (e) => {
-  if (!game || document.pointerLockElement !== canvas) return;
+  if (!game) return;
+  if (game.chatOpen) {
+    if (e.target !== chatInput) e.preventDefault();
+    return;
+  }
+  if (document.pointerLockElement !== canvas) return;
   game.input.lastInput = performance.now();
   if (e.button === 0) { game.input.mouseL = true; game.input.clickL = true; }
   if (e.button === 2) game.input.mouseR = true;
@@ -455,10 +541,11 @@ document.addEventListener('mouseup', (e) => {
   if (e.button === 2) game.input.mouseR = false;
 });
 document.addEventListener('contextmenu', (e) => { if (game) e.preventDefault(); });
-document.addEventListener('wheel', (e) => { if (game && document.pointerLockElement === canvas) { game.input.wheelDir = Math.sign(e.deltaY); game.input.pressed.add('wheel'); } }, { passive: true });
+document.addEventListener('wheel', (e) => { if (game && !game.chatOpen && document.pointerLockElement === canvas) { game.input.wheelDir = Math.sign(e.deltaY); game.input.pressed.add('wheel'); } }, { passive: true });
 // ---- rebindable keys: physical key -> the logical code the game reads
 let binds = loadBinds(store.get('binds', null));
 let keyMap = buildMap(binds);
+let chatKeyHint = '';
 let rebinding = null;   // { id, slot } while waiting for a key
 const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'];
 function paintBinds() {
@@ -492,16 +579,25 @@ function applyKeyLabels() {
   const labels = {};
   for (const a of ACTIONS) labels[a.id] = binds[a.id] && binds[a.id][0] ? keyName(binds[a.id][0]) : '—';
   setPanelKey(labels.buy);
+  chatKeyHint = labels.chat === '—' ? '' : `${labels.chat} · ROOM CHAT`;
+  if (!game?.chatOpen) $('chat-hint').textContent = chatKeyHint;
   if (game) game.hud.setKeys(labels);
 }
 
 const gameKeys = new Set(['Space', 'Tab', ...DIGITS, 'Enter']);
 document.addEventListener('keydown', (e) => {
-  if (!game || rebinding) return;
+  if (!game || game.chatOpen || rebinding) return;
   if (e.code === 'Escape' && game.panelOpen) { e.preventDefault(); game.setPanel(null); return; }
   if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock();
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
   const code = keyMap.get(e.code) || (game.panelOpen && DIGITS.includes(e.code) ? e.code : null);
+  if (code === 'KeyY') {
+    if (game.net && !game.panelOpen && $('pause').style.display !== 'flex' && $('room-fullscreen').hidden && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      if (!e.repeat) openChat();
+    }
+    return;
+  }
   if (code || gameKeys.has(e.code) || e.ctrlKey || e.metaKey) e.preventDefault();
   if (!code) return;
   game.input.lastInput = performance.now();

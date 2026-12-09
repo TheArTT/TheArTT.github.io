@@ -1,6 +1,7 @@
 // Rebindable keys. The game reads fixed "logical" codes (the defaults below); the input layer
 // translates whatever physical key the player bound into that logical code.
 export const ACTIONS = [
+  { id: 'chat', label: 'Room chat', code: 'KeyY', def: ['KeyY'] },
   { id: 'forward', label: 'Move forward', code: 'KeyW', def: ['KeyW'] },
   { id: 'back', label: 'Move back', code: 'KeyS', def: ['KeyS'] },
   { id: 'left', label: 'Strafe left', code: 'KeyA', def: ['KeyA'] },

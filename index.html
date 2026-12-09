@@ -6,7 +6,7 @@
 <title>Hoptown — fast browser FPS</title>
 <meta name="description" content="Hoptown: a fast-movement browser arena shooter. Bunny hop, slide, blink and frag your friends.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%233ec1ff%27/%3E%3Cpath d=%27M8 24V8h4v6h8V8h4v16h-4v-6h-8v6z%27 fill=%27%2306202b%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=player-colors-1">
+<link rel="stylesheet" href="style.css?v=room-chat-1">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -136,6 +136,11 @@
   <div id="bigmap"><div class="bm-card"><div class="bm-head"><b>MAP</b><span class="mono">TEAMMATES · SPOTTED ENEMIES · DEATHS · FLAGS</span><span class="mono">M TO CLOSE</span></div><canvas id="bm"></canvas>
     <div class="bm-legend mono"><span><i class="lg you"></i>YOU</span><span><i class="lg ally"></i>TEAMMATE</span><span><i class="lg enemy"></i>SPOTTED ENEMY (1s)</span><span><i class="lg dead">✕</i>TEAMMATE DIED</span><span><i class="lg flag"></i>FLAG</span></div></div></div>
   <div id="killfeed"></div>
+  <section id="room-chat" aria-label="Room chat" hidden>
+    <div id="chat-messages" role="log" aria-label="Chat messages"></div>
+    <input id="chat-input" type="text" maxlength="200" autocomplete="off" aria-label="Message to all players" placeholder="Message to all players" hidden>
+    <div id="chat-hint" class="mono"></div>
+  </section>
 
   <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="c"></i></div>
   <div id="hitmarker"></div>
@@ -217,6 +222,6 @@
 </div>
 
 <noscript>Hoptown needs JavaScript and WebGL.</noscript>
-<script type="module" src="dist/game.js?v=player-colors-1"></script>
+<script type="module" src="dist/game.js?v=room-chat-1"></script>
 </body>
 </html>

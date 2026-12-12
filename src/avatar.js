@@ -1,12 +1,13 @@
 // Original blocky "hop-bot" character with a procedural, direction-aware animation rig.
 import * as THREE from 'three';
-import { hornetFinish, paintHornet } from './hornet.js';
+import { hornetShell } from './hornet.js';
 import { mergeByMaterial, bakeVertexColors } from './merge.js';
 import { getCharacter } from './characters.js';
 import { bindCharacterModel, hasCharacterModel } from './character-models.js';
 
 const VC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 });
 
+let remoteHornet;
 const shared = {};
 function mat(color, emissive, extra = {}) {
   const k = color + (emissive || '') + JSON.stringify(extra);
@@ -183,10 +184,14 @@ export class Avatar {
     box(this.sniper, 0.06, 0.06, 0.26, plate, 0, 0.09, -0.16);
     box(this.sniper, 0.05, 0.14, 0.08, dark, 0, -0.11, -0.08);
     this.smg = group(this.gunPivot);
-    paintHornet(box(this.smg, 0.07, 0.1, 0.4, hornetFinish(), 0, 0, -0.18));
-    box(this.smg, 0.075, 0.03, 0.16, mat('#ffae19'), 0, 0.055, -0.18);
-    box(this.smg, 0.04, 0.16, 0.05, dark, 0, -0.12, -0.2);
-    box(this.smg, 0.03, 0.03, 0.1, dark, 0, 0.01, -0.43);
+    this.smg.position.set(0, -0.032, -0.05);
+    box(this.smg, 0.04, 0.16, 0.05, dark, 0, -0.10, -0.13);
+    box(this.smg, 0.04, 0.11, 0.05, dark, 0, -0.065, 0.02, -0.2);
+    box(this.smg, 0.036, 0.036, 0.12, dark, 0, 0.034, -0.44);
+    box(this.smg, 0.05, 0.014, 0.16, dark, 0, 0.076, -0.11);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.006, 5, 16), dark);
+    rim.position.set(0, 0.105, -0.06);
+    this.smg.add(rim);
     this.shotgun = group(this.gunPivot);
     box(this.shotgun, 0.07, 0.1, 0.36, dark, 0, 0, -0.1);
     box(this.shotgun, 0.035, 0.035, 0.5, dark, 0, 0.025, -0.48);
@@ -205,8 +210,15 @@ export class Avatar {
     this.root.add(this.tag);
 
     // collapse ~45 boxes into one mesh per animated part (big draw-call saving)
-    bakeVertexColors(this.root, VC_MAT, o => o.material === hornetFinish() || o.material.emissiveIntensity > 0 || o.material.metalness > 0.5);
+    bakeVertexColors(this.root, VC_MAT, o => o.material.emissiveIntensity > 0 || o.material.metalness > 0.5);
     mergeByMaterial(this.root);
+    if (!remoteHornet) {
+      remoteHornet = new THREE.Group();
+      hornetShell(remoteHornet, mat('#262e3b'), dark, mat('#ffae19'));
+      mergeByMaterial(remoteHornet);
+    }
+    this.shell = remoteHornet.clone();
+    this.smg.add(this.shell);
     const shadowParts = new Set([this.hips, this.torso, this.head, ...this.legs.flatMap(l => [l.th, l.kn])]);
     this.root.traverse(o => { if (o.isMesh) o.castShadow = shadowParts.has(o.parent) && o.material === VC_MAT; });
 
@@ -364,6 +376,7 @@ export class Avatar {
     scene.remove(this.root);
     this.tag.material.map.dispose(); this.tag.material.dispose();
     this.skeleton?.dispose();
+    this.smg.remove(this.shell); // Shared geometry belongs to the cached model.
     this.root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.geometry.dispose(); });
   }
 }

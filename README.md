@@ -28,12 +28,12 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
   - Teammates' death spots are marked.
   - Press **M** for the full-screen map.
 - **Bots:** 0–9 bots at Easy, Medium, Hard or Legendary. They pathfind, strafe, jump, throw grenades and knife you up close (see [Bot AI](#bot-ai))
-- **Multiplayer:** peer-to-peer, with no game server. Create a room and share the link (see [How multiplayer works](#how-multiplayer-works))
+- **Multiplayer:** Default peer-to-peer or an optional self-hosted room server. Create a room and share the link (see [How multiplayer works](#how-multiplayer-works))
 - **Characters:** preview and choose Hopper, Rivet, Glitch, or Moss before spawning. The choice changes your appearance and carries over to your next match.
 
 ## How multiplayer works
 
-There is no game server. The whole game is a static site, and players connect directly to each other.
+The game is a static site. When **Server address** is blank, players connect through WebRTC and public relays.
 
 ```mermaid
 flowchart LR
@@ -49,6 +49,29 @@ flowchart LR
 - **Host-authoritative state.** One player's browser is the host. It owns the match and round state, the bots, and everyone's money and inventory; the others mirror it.
 - **Host election without synchronised clocks.** The player who has been hosting longest wins (ties go to the lower id). Hosts broadcast their hosting *age* rather than a timestamp, so clocks on different machines never need to agree. A newcomer never takes over an existing room, and two rooms that formed separately merge automatically once their players can see each other.
 - **Host migration.** If the host leaves or goes silent, the lowest remaining id takes over, rebuilds the bots and re-syncs everyone. The match keeps going.
+
+### Self-host a room server
+
+Install Python 3.9 or newer, then run these commands from the repository:
+
+```sh
+python3 -m pip install -r requirements.txt
+python3 room_server.py --host 127.0.0.1 --port 8765
+```
+
+For local play, serve the game over HTTP (for example with `npm run serve`) and enter `ws://127.0.0.1:8765` in **Online room → Server address**. Create a room and share its invite link. The invite fills in both the room code and server address.
+
+For the GitHub Pages site, browsers require a trusted TLS endpoint. Run the server behind a reverse proxy that supports WebSocket upgrades and forwards the query string, or run it directly with a certificate:
+
+```sh
+python3 room_server.py --port 8765 \
+  --cert /path/to/fullchain.pem --key /path/to/privkey.pem \
+  --origin https://theartt.github.io
+```
+
+Open the relay port on your server and enter its public address, for example `wss://game.example.com:8765`. With a reverse proxy on port 443, use its public URL, which may include a path such as `wss://game.example.com/rooms`. Use the same address and room code on every client. Leaving the address blank selects the default connection.
+
+The Python process relays room traffic. The room host's browser still runs the match and manages players. Room codes identify rooms and anyone who knows a code and can reach the server can join. Use `--origin` to restrict the browser origins allowed by the server, and run `python3 room_server.py --help` for client limits and other settings.
 
 ## Bot AI
 

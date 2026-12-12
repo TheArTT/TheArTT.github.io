@@ -83,6 +83,11 @@
         <input id="room" maxlength="12" placeholder="ENTER ROOM CODE" aria-describedby="room-hint status" autocomplete="off" spellcheck="false">
       </div>
       <p class="mono hint" id="room-hint">Enter a code to create a named room or join a friend. Leave it blank to create a room with a random code.</p>
+      <div class="field">
+        <label class="mono" for="room-server">SERVER ADDRESS (OPTIONAL)</label>
+        <input id="room-server" type="text" inputmode="url" placeholder="wss://game.example.com" maxlength="512" aria-describedby="room-server-hint status" autocomplete="off" spellcheck="false">
+      </div>
+      <p class="mono hint" id="room-server-hint">Leave blank to use the default online connection.</p>
       <div class="room-actions">
         <button id="create-room" class="go">CREATE ROOM</button>
         <button id="join-room" class="go">JOIN ROOM</button>
@@ -233,6 +238,6 @@
 </div>
 
 <noscript>Hoptown needs JavaScript and WebGL.</noscript>
-<script type="module" src="dist/game.js?v=longbolt-1"></script>
+<script type="module" src="dist/game.js?v=room-server-1"></script>
 </body>
 </html>

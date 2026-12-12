@@ -24,7 +24,7 @@ export function waitForRoom(net, timeoutMs) {
 }
 
 class Emitter {
-  constructor() { this.handlers = {}; this.joinFns = []; this.leaveFns = []; }
+  constructor() { this.handlers = Object.create(null); this.joinFns = []; this.leaveFns = []; }
   on(type, fn) {
     const handlers = this.handlers[type] ||= [];
     handlers.push(fn);
@@ -35,6 +35,95 @@ class Emitter {
   _emit(type, data, from) { const hs = this.handlers[type]; if (hs) for (const h of hs) { try { h(data, from); } catch (e) { console.error(e); } } }
   _join(id) { for (const f of this.joinFns) f(id); }
   _leave(id) { for (const f of this.leaveFns) f(id); }
+}
+
+export function normalizeServerAddress(value, secure = location.protocol === 'https:') {
+  const address = value.trim();
+  if (!address) return '';
+  const fallback = secure ? 'wss' : 'ws';
+  let url;
+  try {
+    url = new URL(address.includes('://') ? address : fallback + '://' + address);
+  } catch {
+    throw new Error('Enter a valid server address, such as wss://game.example.com.');
+  }
+  if (url.protocol === 'http:') url.protocol = 'ws:';
+  if (url.protocol === 'https:') url.protocol = 'wss:';
+  if (!['ws:', 'wss:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    throw new Error('Use a WebSocket server address without credentials, a query, or a fragment.');
+  }
+  if (secure && url.protocol === 'ws:') {
+    throw new Error('Use a wss:// server address when playing on HTTPS.');
+  }
+  return url.href;
+}
+
+export class ServerNet extends Emitter {
+  constructor(address) {
+    super();
+    this.address = address;
+    this.peers = new Set();
+  }
+
+  connect(room) {
+    const url = new URL(this.address);
+    url.searchParams.set('room', room);
+    this.socket = new WebSocket(url);
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        reject(new Error('The room server did not respond.'));
+        this.leave();
+      }, 8000);
+      this.socket.onclose = event => {
+        clearTimeout(timeout);
+        this.error = event.reason || 'Connection to the room server closed.';
+        reject(new Error(this.error));
+        for (const id of this.peers) {
+          this.peers.delete(id);
+          this._leave(id);
+        }
+      };
+      this.socket.onmessage = event => {
+        let msg;
+        try { msg = JSON.parse(event.data); } catch { return; }
+        if (!msg || typeof msg !== 'object') return;
+        if (!this.selfId) {
+          if (msg.op !== 'welcome' || msg.version !== 1 || typeof msg.id !== 'string' || !Array.isArray(msg.peers)) {
+            clearTimeout(timeout);
+            reject(new Error('This address did not respond as a compatible Hoptown server.'));
+            this.leave();
+            return;
+          }
+          this.selfId = msg.id;
+          this.peers = new Set(msg.peers);
+          clearTimeout(timeout);
+          resolve();
+        } else if (msg.op === 'join' && !this.peers.has(msg.id)) {
+          this.peers.add(msg.id);
+          this._join(msg.id);
+        } else if (msg.op === 'leave' && this.peers.delete(msg.id)) {
+          this._leave(msg.id);
+        } else if (msg.op === 'message' && this.peers.has(msg.from) && typeof msg.t === 'string') {
+          this._emit(msg.t, msg.d, msg.from);
+        }
+      };
+    });
+  }
+
+  send(t, d, to) {
+    if (this.socket?.readyState === WebSocket.OPEN && this.socket.bufferedAmount < 256 * 1024) {
+      this.socket.send(JSON.stringify({ t, d, to }));
+    }
+  }
+
+  peerIds() { return [...this.peers]; }
+  info() { return { server: this.address, relayed: this.peers.size, error: this.error || '' }; }
+  isRelayed(id) { return this.peers.has(id); }
+  anyRelayed() { return this.peers.size > 0; }
+
+  leave() {
+    this.socket?.close();
+  }
 }
 
 export class LocalNet extends Emitter {

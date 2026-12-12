@@ -8,6 +8,7 @@ import { ACTIONS, RISKY, loadBinds, buildMap, keyName } from './keybinds.js';
 import { setPanelKey } from './panels.js';
 import { DIFFICULTIES } from './bots.js';
 import { MenuPreview } from './preview.js';
+import { loadCharacterModels } from './character-models.js';
 import { chooseCharacter } from './character-picker.js';
 import { getCharacter } from './characters.js';
 import { MAP_LIST, PLANT_MAPS } from './maps/index.js';
@@ -652,6 +653,6 @@ setInterval(() => {
 
 // auto-start hooks for automated testing
 if (params.has('test')) {
-  window.__start = (mode) => start(mode, previous => getCharacter(previous).id);
+  window.__start = (mode) => start(mode, async previous => { await loadCharacterModels(); return getCharacter(previous).id; });
   window.__mods = { stepMovement, makeMoveState, emptyInput };
 }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeByMaterial, bakeVertexColors } from './merge.js';
 import { getCharacter } from './characters.js';
-import { cloneCharacterModel } from './character-models.js';
+import { bindCharacterModel, hasCharacterModel } from './character-models.js';
 
 const VC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 });
 
@@ -47,119 +47,114 @@ export class Avatar {
     const visor = mat('#0b0c10', color), joint = mat('#4b5262');
     this.root = new THREE.Group();
     this.body = group(this.root);                        // falls over on death
-    const importedModel = cloneCharacterModel(character.id);
-    if (importedModel) {
-      this.importedModel = true;
-      this.model = importedModel;
-      this.modelHeight = importedModel.userData.height || 1.9;
-      importedModel.rotation.y = importedModel.userData.frontYaw || 0;
-      this.modelPivot = group(this.body, 0, this.modelHeight * 0.5, 0);
-      importedModel.position.y = -this.modelHeight * 0.5;
-      this.modelPivot.add(importedModel);
-      this.muzzle = new THREE.Object3D();
-      this.muzzle.position.set(0, 0.38, -0.56);
-      this.modelPivot.add(this.muzzle);
-      this.tag = makeNameTag(name, color);
-      this.tag.position.y = this.modelHeight + 0.25;
-      this.root.add(this.tag);
-      this.phase = 0;
-      this.kick = 0; this.meleeT = 0;
-      this.dead = false; this.deathT = 0; this.weapon = 'rifle';
-      return;
-    }
+    this.importedModel = hasCharacterModel(character.id);
     this.hips = group(this.body, 0, 0.9, 0);
-    box(this.hips, 0.42, 0.16, 0.26, suit, 0, 0.02, 0);
+    if (!this.importedModel) {
+      box(this.hips, 0.42, 0.16, 0.26, suit, 0, 0.02, 0);
+    }
     // legs: thigh -> knee -> shin -> foot
     this.legs = [];
     for (const sx of [-1, 1]) {
       const th = group(this.hips, sx * 0.13, -0.04, 0);
-      box(th, 0.17, 0.43, 0.2, suit, 0, -0.2, 0);
-      box(th, 0.2, 0.15, 0.22, kit, 0, -0.12, -0.005);
-      box(th, 0.12, 0.075, 0.035, trim, 0, -0.12, -0.125);
+      if (!this.importedModel) {
+        box(th, 0.17, 0.43, 0.2, suit, 0, -0.2, 0);
+        box(th, 0.2, 0.15, 0.22, kit, 0, -0.12, -0.005);
+        box(th, 0.12, 0.075, 0.035, trim, 0, -0.12, -0.125);
+      }
       const kn = group(th, 0, -0.41, 0);
-      box(kn, 0.12, 0.1, 0.12, joint, 0, 0, 0);
-      box(kn, 0.15, 0.38, 0.17, suit, 0, -0.2, 0);
-      box(kn, 0.19, 0.15, 0.07, kit, 0, -0.1, -0.105);
-      box(kn, 0.12, 0.045, 0.035, trim, 0, -0.1, -0.15);
-      box(kn, 0.19, 0.09, 0.31, dark, 0, -0.41, -0.055);
-      box(kn, 0.2, 0.11, 0.13, cloth, 0, -0.31, 0.015);
+      if (!this.importedModel) {
+        box(kn, 0.12, 0.1, 0.12, joint, 0, 0, 0);
+        box(kn, 0.15, 0.38, 0.17, suit, 0, -0.2, 0);
+        box(kn, 0.19, 0.15, 0.07, kit, 0, -0.1, -0.105);
+        box(kn, 0.12, 0.045, 0.035, trim, 0, -0.1, -0.15);
+        box(kn, 0.19, 0.09, 0.31, dark, 0, -0.41, -0.055);
+        box(kn, 0.2, 0.11, 0.13, cloth, 0, -0.31, 0.015);
+      }
       this.legs.push({ th, kn });
     }
     // torso
     this.torso = group(this.hips, 0, 0.08, 0);
-    box(this.torso, 0.5, 0.48, 0.3, suit, 0, 0.26, 0);
-    // Modern plate carrier, layered webbing, rifle magazines and radio pack.
-    box(this.torso, 0.54, 0.38, 0.34, kit, 0, 0.27, -0.005);
-    box(this.torso, 0.42, 0.28, 0.07, plate, 0, 0.31, -0.195);
-    box(this.torso, 0.45, 0.045, 0.035, cloth, 0, 0.48, -0.205);
-    for (const x of [-0.2, 0.2]) {
-      box(this.torso, 0.085, 0.32, 0.045, cloth, x, 0.43, -0.2);
-      box(this.torso, 0.09, 0.34, 0.04, cloth, x, 0.43, 0.18);
-    }
-    for (const x of [-0.165, -0.055, 0.055, 0.165]) {
-      box(this.torso, 0.09, 0.115, 0.085, cloth, x, 0.105, -0.22);
-      box(this.torso, 0.075, 0.025, 0.02, trim, x, 0.12, -0.269);
-    }
-    box(this.torso, 0.55, 0.095, 0.34, dark, 0, 0.035, -0.015);
-    box(this.torso, 0.16, 0.13, 0.12, kit, 0.28, 0.13, -0.01);
-    box(this.torso, 0.1, 0.18, 0.08, cloth, -0.29, 0.2, 0.02);
-    box(this.torso, 0.34, 0.38, 0.17, dark, 0, 0.28, 0.22);
-    box(this.torso, 0.31, 0.12, 0.19, kit, 0, 0.49, 0.23);
-    box(this.torso, 0.1, 0.17, 0.07, trim, 0.1, 0.32, 0.315);
-    box(this.torso, 0.025, 0.33, 0.025, dark, -0.12, 0.67, 0.25);
-    for (const sx of [-1, 1]) {
-      box(this.torso, 0.18, 0.13, 0.33, kit, sx * 0.3, 0.48, 0);
-      box(this.torso, 0.12, 0.045, 0.035, trim, sx * 0.3, 0.48, -0.17);
+    if (!this.importedModel) {
+      box(this.torso, 0.5, 0.48, 0.3, suit, 0, 0.26, 0);
+      // Modern plate carrier, layered webbing, rifle magazines and radio pack.
+      box(this.torso, 0.54, 0.38, 0.34, kit, 0, 0.27, -0.005);
+      box(this.torso, 0.42, 0.28, 0.07, plate, 0, 0.31, -0.195);
+      box(this.torso, 0.45, 0.045, 0.035, cloth, 0, 0.48, -0.205);
+      for (const x of [-0.2, 0.2]) {
+        box(this.torso, 0.085, 0.32, 0.045, cloth, x, 0.43, -0.2);
+        box(this.torso, 0.09, 0.34, 0.04, cloth, x, 0.43, 0.18);
+      }
+      for (const x of [-0.165, -0.055, 0.055, 0.165]) {
+        box(this.torso, 0.09, 0.115, 0.085, cloth, x, 0.105, -0.22);
+        box(this.torso, 0.075, 0.025, 0.02, trim, x, 0.12, -0.269);
+      }
+      box(this.torso, 0.55, 0.095, 0.34, dark, 0, 0.035, -0.015);
+      box(this.torso, 0.16, 0.13, 0.12, kit, 0.28, 0.13, -0.01);
+      box(this.torso, 0.1, 0.18, 0.08, cloth, -0.29, 0.2, 0.02);
+      box(this.torso, 0.34, 0.38, 0.17, dark, 0, 0.28, 0.22);
+      box(this.torso, 0.31, 0.12, 0.19, kit, 0, 0.49, 0.23);
+      box(this.torso, 0.1, 0.17, 0.07, trim, 0.1, 0.32, 0.315);
+      box(this.torso, 0.025, 0.33, 0.025, dark, -0.12, 0.67, 0.25);
+      for (const sx of [-1, 1]) {
+        box(this.torso, 0.18, 0.13, 0.33, kit, sx * 0.3, 0.48, 0);
+        box(this.torso, 0.12, 0.045, 0.035, trim, sx * 0.3, 0.48, -0.17);
+      }
     }
     this.head = group(this.torso, 0, 0.52, 0);
-    box(this.head, 0.12, 0.08, 0.12, joint, 0, 0.03, 0);
-    box(this.head, 0.36, 0.32, 0.36, suit, 0, 0.2, 0);
-    switch (character.id) {
-      case 'rivet':
-        box(this.head, 0.4, 0.08, 0.38, plate, 0, 0.33, 0);
-        box(this.head, 0.27, 0.07, 0.04, visor, 0, 0.23, -0.18);
-        box(this.head, 0.3, 0.09, 0.09, joint, 0, 0.125, -0.16);
-        for (const x of [-0.29, 0.29]) box(this.torso, 0.21, 0.16, 0.32, plate, x, 0.49, 0);
-        break;
-      case 'glitch':
-        for (const x of [-0.105, 0.105]) {
-          box(this.head, 0.13, 0.09, 0.045, visor, x, 0.24, -0.18);
-          box(this.head, 0.035, 0.15, 0.21, plate, x, 0.385, 0.06);
-        }
-        box(this.torso, 0.13, 0.13, 0.035, visor, 0, 0.32, -0.2).rotation.z = Math.PI / 4;
-        break;
-      case 'moss':
-        box(this.head, 0.4, 0.08, 0.41, suit, 0, 0.34, -0.025);
-        for (const x of [-0.17, 0.17]) box(this.head, 0.065, 0.24, 0.36, suit, x, 0.22, -0.04);
-        box(this.head, 0.24, 0.085, 0.04, visor, 0, 0.23, -0.18);
-        box(this.head, 0.22, 0.075, 0.065, dark, 0, 0.13, -0.18);
-        for (const x of [-0.12, 0.12]) box(this.torso, 0.16, 0.23, 0.08, suit, x, 0.32, -0.18);
-        break;
-      default:
-        box(this.head, 0.32, 0.11, 0.04, visor, 0, 0.22, -0.18);
-        box(this.head, 0.38, 0.06, 0.38, plate, 0, 0.37, 0);
-        box(this.head, 0.04, 0.16, 0.04, plate, 0.13, 0.46, 0.06);
+    if (!this.importedModel) {
+      box(this.head, 0.12, 0.08, 0.12, joint, 0, 0.03, 0);
+      box(this.head, 0.36, 0.32, 0.36, suit, 0, 0.2, 0);
+      switch (character.id) {
+        case 'rivet':
+          box(this.head, 0.4, 0.08, 0.38, plate, 0, 0.33, 0);
+          box(this.head, 0.27, 0.07, 0.04, visor, 0, 0.23, -0.18);
+          box(this.head, 0.3, 0.09, 0.09, joint, 0, 0.125, -0.16);
+          for (const x of [-0.29, 0.29]) box(this.torso, 0.21, 0.16, 0.32, plate, x, 0.49, 0);
+          break;
+        case 'glitch':
+          for (const x of [-0.105, 0.105]) {
+            box(this.head, 0.13, 0.09, 0.045, visor, x, 0.24, -0.18);
+            box(this.head, 0.035, 0.15, 0.21, plate, x, 0.385, 0.06);
+          }
+          box(this.torso, 0.13, 0.13, 0.035, visor, 0, 0.32, -0.2).rotation.z = Math.PI / 4;
+          break;
+        case 'moss':
+          box(this.head, 0.4, 0.08, 0.41, suit, 0, 0.34, -0.025);
+          for (const x of [-0.17, 0.17]) box(this.head, 0.065, 0.24, 0.36, suit, x, 0.22, -0.04);
+          box(this.head, 0.24, 0.085, 0.04, visor, 0, 0.23, -0.18);
+          box(this.head, 0.22, 0.075, 0.065, dark, 0, 0.13, -0.18);
+          for (const x of [-0.12, 0.12]) box(this.torso, 0.16, 0.23, 0.08, suit, x, 0.32, -0.18);
+          break;
+        default:
+          box(this.head, 0.32, 0.11, 0.04, visor, 0, 0.22, -0.18);
+          box(this.head, 0.38, 0.06, 0.38, plate, 0, 0.37, 0);
+          box(this.head, 0.04, 0.16, 0.04, plate, 0.13, 0.46, 0.06);
+      }
+      // Ballistic helmet rails, ear protection, face covering and front mount.
+      for (const x of [-0.2, 0.2]) {
+        box(this.head, 0.075, 0.12, 0.16, kit, x, 0.17, 0.02);
+        box(this.head, 0.035, 0.055, 0.065, trim, x * 1.12, 0.17, 0.02);
+      }
+      box(this.head, 0.24, 0.075, 0.055, cloth, 0, 0.08, -0.19);
+      for (const x of [-0.075, 0, 0.075]) box(this.head, 0.025, 0.018, 0.012, dark, x, 0.085, -0.222);
+      box(this.head, 0.095, 0.08, 0.085, kit, 0, 0.37, -0.02);
+      box(this.head, 0.07, 0.045, 0.075, trim, 0, 0.385, -0.075);
+      for (const x of [-0.17, 0.17]) box(this.head, 0.035, 0.035, 0.19, dark, x, 0.31, 0.015);
     }
-    // Ballistic helmet rails, ear protection, face covering and front mount.
-    for (const x of [-0.2, 0.2]) {
-      box(this.head, 0.075, 0.12, 0.16, kit, x, 0.17, 0.02);
-      box(this.head, 0.035, 0.055, 0.065, trim, x * 1.12, 0.17, 0.02);
-    }
-    box(this.head, 0.24, 0.075, 0.055, cloth, 0, 0.08, -0.19);
-    for (const x of [-0.075, 0, 0.075]) box(this.head, 0.025, 0.018, 0.012, dark, x, 0.085, -0.222);
-    box(this.head, 0.095, 0.08, 0.085, kit, 0, 0.37, -0.02);
-    box(this.head, 0.07, 0.045, 0.075, trim, 0, 0.385, -0.075);
-    for (const x of [-0.17, 0.17]) box(this.head, 0.035, 0.035, 0.19, dark, x, 0.31, 0.015);
     // arms (shoulder -> elbow), posed to hold the weapon
     this.arms = [];
     for (const sx of [-1, 1]) {
       const sh = group(this.torso, sx * 0.31, 0.42, 0);
-      box(sh, 0.13, 0.3, 0.13, suit, 0, -0.14, 0);
+      if (!this.importedModel) {
+        box(sh, 0.13, 0.3, 0.13, suit, 0, -0.14, 0);
+      }
       const el = group(sh, 0, -0.29, 0);
-      box(el, 0.12, 0.28, 0.12, suit, 0, -0.13, 0);
-      box(el, 0.14, 0.1, 0.14, plate, 0, -0.06, 0);
-      box(el, 0.13, 0.12, 0.13, kit, 0, -0.29, 0);
-      box(el, 0.14, 0.11, 0.17, dark, 0, -0.39, -0.035);
+      if (!this.importedModel) {
+        box(el, 0.12, 0.28, 0.12, suit, 0, -0.13, 0);
+        box(el, 0.14, 0.1, 0.14, plate, 0, -0.06, 0);
+        box(el, 0.13, 0.12, 0.13, kit, 0, -0.29, 0);
+        box(el, 0.14, 0.11, 0.17, dark, 0, -0.39, -0.035);
+      }
       this.arms.push({ sh, el });
     }
     // weapon pivot at chest
@@ -214,6 +209,8 @@ export class Avatar {
     const shadowParts = new Set([this.hips, this.torso, this.head, ...this.legs.flatMap(l => [l.th, l.kn])]);
     this.root.traverse(o => { if (o.isMesh) o.castShadow = shadowParts.has(o.parent) && o.material === VC_MAT; });
 
+    if (this.importedModel) this.skeleton = bindCharacterModel(this);
+    this.breath = 0;
     this.phase = 0;
     this.pose = Object.fromEntries(POSE_KEYS.map(k => [k, 0]));
     this.pose.hipY = 0.9;
@@ -244,7 +241,7 @@ export class Avatar {
       this.root.visible = this.deathT < 1.6;
       return;
     }
-    if (this.dead) { this.dead = false; this.body.rotation.set(0, 0, 0); this.body.position.y = 0; this.tag.visible = true; }
+    if (this.dead) { this.dead = false; this.kick = this.meleeT = 0; this.body.rotation.set(0, 0, 0); this.body.position.y = 0; this.tag.visible = true; }
     this.root.visible = true;
     this.root.position.set(st.pos[0], st.pos[1], st.pos[2]);
     this.root.rotation.y = st.yaw;
@@ -255,20 +252,6 @@ export class Avatar {
     const side = st.vel[0] * cy + st.vel[2] * -sy;
     const speed = Math.hypot(st.vel[0], st.vel[2]);
     const amp = Math.min(1, speed / 6.5);
-    if (this.importedModel) {
-      if (!st.airborne && !st.sliding) this.phase += (speed * dt / (st.crouched ? 0.9 : 1.5)) * Math.PI;
-      const crouch = st.sliding ? 0.52 : st.crouched ? 0.78 : 1;
-      const bob = st.airborne || st.sliding ? 0 : Math.abs(Math.cos(this.phase)) * 0.035 * amp;
-      const forwardLean = Math.max(-0.2, Math.min(0.2, -fwd * 0.012));
-      const sideLean = Math.max(-0.12, Math.min(0.12, -side * 0.012));
-      this.kick = Math.max(0, this.kick - dt * 10);
-      this.model.scale.y = crouch;
-      this.model.position.y = -this.modelHeight * 0.5 * crouch;
-      this.modelPivot.position.y = this.modelHeight * 0.5 * crouch + bob;
-      this.modelPivot.rotation.set(st.sliding ? 0.28 : forwardLean - st.pitch * 0.08 - this.kick * 0.05, 0, sideLean);
-      this.tag.position.y = this.modelHeight * crouch + 0.25 + bob;
-      return;
-    }
     const stride = st.crouched ? 0.9 : 1.5;
     if (!st.airborne && !st.sliding) this.phase += (speed * dt / stride) * Math.PI;
     const ph = this.phase;
@@ -302,6 +285,10 @@ export class Avatar {
     const P = this.pose;
 
     this.hips.position.y = P.hipY;
+    if (this.importedModel) {
+      this.breath += dt * 2.4;
+      this.torso.position.y = 0.08 + Math.sin(this.breath) * 0.006 * (1 - amp);
+    }
     this.hips.rotation.set(0, P.twist * 0.5, 0);
     const [L, R] = this.legs;
     L.th.rotation.set(P.thL, 0, P.thLz); L.kn.rotation.x = P.knL;
@@ -322,9 +309,16 @@ export class Avatar {
     if (this.meleeT > 0) { this.meleeT -= dt; meleeSwing = Math.sin((1 - this.meleeT / 0.32) * Math.PI); }
     const armUp = 1.2 + aim;
     if (st.weapon === 'knife' || this.meleeT > 0) {
+      AR.el.rotation.y = AL.el.rotation.y = 0;
       AR.sh.rotation.set(0.5 + meleeSwing * 1.4 + Math.sin(ph) * -0.3 * amp, 0, -0.1 - meleeSwing * 0.5);
       AR.el.rotation.set(0.6 - meleeSwing * 0.4, 0, 0);
       AL.sh.rotation.set(Math.sin(ph) * 0.5 * amp, 0, 0.12); AL.el.rotation.set(0.3, 0, 0);
+    } else if (this.importedModel) {
+      // The uploaded gloves extend forward in the rest pose.
+      AR.sh.rotation.set(0.82 + aim, 0.48, -0.10);
+      AR.el.rotation.set(0.83, 0.36, 0);
+      AL.sh.rotation.set(1.02 + aim, -0.56, 0.15);
+      AL.el.rotation.set(0.40, -0.34, 0);
     } else {
       AR.sh.rotation.set(armUp, 0, -0.18);
       AR.el.rotation.set(0.45, 0, 0);
@@ -342,6 +336,7 @@ export class Avatar {
   dispose(scene) {
     scene.remove(this.root);
     this.tag.material.map.dispose(); this.tag.material.dispose();
-    if (!this.importedModel) this.root.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+    this.skeleton?.dispose();
+    this.root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.geometry.dispose(); });
   }
 }

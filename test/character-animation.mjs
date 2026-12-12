@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { Scene, Vector3 } from 'three';
 import { Avatar } from '../src/avatar.js';
 import { loadCharacterModels } from '../src/character-models.js';
+import { GUNS } from '../src/config.js';
 import { CHARACTERS } from '../src/characters.js';
 
 // Use the shipped GLBs and stub only browser I/O and name tag drawing.
@@ -70,7 +71,17 @@ for (const { id } of CHARACTERS) {
   assert.ok(avatar.legs[0].th.rotation.x > 0.9);
   pose({ sliding: true });
   assert.ok(avatar.legs[1].kn.rotation.x < -1.7);
-  for (const weapon of ['rifle','pistol','sniper','smg','shotgun','hcannon','bazooka','knife']) {
+  for (const weapon of GUNS) {
+    pose({ weapon });
+    const rest = avatar.arms[0].sh.quaternion.clone();
+    pose({ weapon, reload: 0.4, shells: 3 });
+    assert.ok(avatar.gunPivot.rotation.z > 0.35, id + ' ' + weapon);
+    assert.ok(rest.angleTo(avatar.arms[0].sh.quaternion) > 0.15);
+    pose({ weapon });
+    assert.ok(Math.abs(avatar.gunPivot.rotation.z) < 0.01);
+    assert.ok(rest.angleTo(avatar.arms[0].sh.quaternion) < 0.02);
+  }
+  for (const weapon of [...GUNS, 'knife']) {
     pose({ weapon, pitch: -0.7 });
     assert.ok(avatar[weapon].visible && avatar.head.rotation.x < 0);
   }

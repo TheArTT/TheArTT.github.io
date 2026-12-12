@@ -1,5 +1,6 @@
 // Original blocky "hop-bot" character with a procedural, direction-aware animation rig.
 import * as THREE from 'three';
+import { reloadMotion } from './reload-motion.js';
 import { vx9Body, vx9Inset } from './vx9.js';
 import { hornetShell } from './hornet.js';
 import { mergeByMaterial, bakeVertexColors } from './merge.js';
@@ -348,33 +349,54 @@ export class Avatar {
       AR.el.rotation.set(0.6 - meleeSwing * 0.4, 0, 0);
       AL.sh.rotation.set(Math.sin(ph) * 0.5 * amp, 0, 0.12); AL.el.rotation.set(0.3, 0, 0);
     } else if (this.importedModel) {
-      const reload = st.reload || 0;
-      this.reloadPose = lerp(this.reloadPose, Math.sin(Math.PI * reload), k);
       this.ads = lerp(this.ads, st.ads || 0, k);
       this.draw *= Math.exp(-10 * dt);
       const crouch = THREE.MathUtils.smoothstep(0.92 - P.hipY, 0, 0.5);
       const strideBob = st.airborne || st.sliding ? 0 : Math.sin(ph * 2) * amp * (1 - this.ads);
-      const tuck = this.draw * 0.52 + this.reloadPose * 0.33;
+      const tuck = this.draw * 0.52;
       const lift = this.ads * 0.10 + crouch * 0.035 + strideBob * 0.012;
       const recoil = this.kick * (st.weapon === 'pistol' || st.weapon === 'hcannon' ? 0.24 : 0.13);
-      const roll = this.reloadPose * 0.55 + this.draw * 0.24 - crouch * 0.06;
-      this.gunPivot.rotation.set(aim + recoil - tuck, -this.reloadPose * 0.25, roll);
+      const roll = this.draw * 0.24 - crouch * 0.06;
+      this.gunPivot.rotation.set(aim + recoil - tuck, 0, roll);
       this.gunPivot.position.y = 0.3 + lift - tuck * 0.1;
-      this.gunPivot.position.z += this.reloadPose * 0.07;
       this.torso.rotation.x += this.kick * 0.045;
       this.head.rotation.x += crouch * 0.18 - this.ads * 0.09;
 
       const reach = aim + lift * 1.65 + recoil * 0.6 - tuck;
-      const handDip = this.reloadPose * (0.5 - 0.5 * Math.cos(2 * Math.PI * reload));
       AR.sh.rotation.set(0.82 + reach, 0.48 + roll * 0.25, -0.10);
       AR.el.rotation.set(0.83 + recoil, 0.36, 0);
-      AL.sh.rotation.set(1.02 + reach - handDip * 0.7, -0.56, 0.15);
-      AL.el.rotation.set(0.40 + handDip * 0.55 + recoil, -0.34, 0);
+      AL.sh.rotation.set(1.02 + reach, -0.56, 0.15);
+      AL.el.rotation.set(0.40 + recoil, -0.34, 0);
     } else {
       AR.sh.rotation.set(armUp, 0, -0.18);
       AR.el.rotation.set(0.45, 0, 0);
       AL.sh.rotation.set(armUp + 0.1, 0, 0.42);
       AL.el.rotation.set(0.75, 0, 0);
+    }
+    if (st.reload > 0 && !this.knife.visible) {
+      const motion = reloadMotion(st.weapon, st.reload, st.shells);
+      this.reloadPose = lerp(this.reloadPose, motion.hold, k);
+      const turn = this.reloadPose * motion.roll;
+      const dip = motion.dip * motion.weight;
+      const tuck = this.reloadPose * 0.26 - motion.bounce * 0.075;
+      this.gunPivot.rotation.x -= tuck;
+      this.gunPivot.rotation.y -= turn * 0.42;
+      this.gunPivot.rotation.z += turn + motion.sweep * 0.12;
+      this.gunPivot.position.z += this.reloadPose * 0.075;
+      this.gunPivot.position.y += motion.bounce * 0.014;
+      this.torso.rotation.y += turn * 0.15;
+      this.head.rotation.x -= this.reloadPose * 0.25;
+      this.head.rotation.z = turn * 0.12;
+      AR.sh.rotation.x -= tuck;
+      AR.sh.rotation.y += turn * 0.23;
+      AR.el.rotation.x += motion.bounce * 0.1;
+      AL.sh.rotation.x -= tuck + dip * 0.92;
+      AL.sh.rotation.z += dip * 0.21;
+      AL.el.rotation.x += dip * 0.67;
+      AL.el.rotation.y -= turn * 0.42;
+    } else {
+      this.reloadPose = 0;
+      this.head.rotation.z = 0;
     }
     this.tag.position.y = 2.15 - (0.9 - P.hipY);
   }

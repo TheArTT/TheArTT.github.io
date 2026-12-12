@@ -668,6 +668,7 @@ export class Game {
     if (p.mag[p.weapon] >= W.mag || this.time < p.reloadUntil || !p.alive) return;
     let dur = W.reload, shells = 0;
     if (W.shells) { shells = W.mag - p.mag[p.weapon]; dur = W.reloadStart + shells * W.reload + W.reloadEnd; p.reloadBase = p.mag[p.weapon]; }
+    p.reloadShells = shells;
     p.reloadStart = this.time;
     p.reloadUntil = this.time + dur;
     p.reloadWeapon = p.weapon;
@@ -1384,7 +1385,7 @@ export class Game {
 
   _stateOf(p) {
     const m = p.ms;
-    return { id: p.id, p: m.pos.map(r2), v: m.vel.map(r2), y: r2(p.yaw), pi: r2(p.pitch), c: m.crouching ? 1 : 0, g: m.onGround ? 1 : 0, s: m.sliding ? 1 : 0, a: p.alive ? 1 : 0, w: p.weapon, reload: r2(this._reloadProgress(p)), ads: p.isLocal ? r2(this.view.ads) : 0, hp: Math.round(p.hp), ar: Math.round(p.armour || 0) };
+    return { id: p.id, p: m.pos.map(r2), v: m.vel.map(r2), y: r2(p.yaw), pi: r2(p.pitch), c: m.crouching ? 1 : 0, g: m.onGround ? 1 : 0, s: m.sliding ? 1 : 0, a: p.alive ? 1 : 0, w: p.weapon, reload: r2(this._reloadProgress(p)), shells: p.reloadUntil > this.time ? p.reloadShells : undefined, ads: p.isLocal ? r2(this.view.ads) : 0, hp: Math.round(p.hp), ar: Math.round(p.armour || 0) };
   }
 
   _pushSnap(p, d) {
@@ -1393,6 +1394,7 @@ export class Game {
     if (p.snaps.length > 30) p.snaps.shift();
     if (d.a && !p.alive) p.alive = true;
     if (!d.a && p.alive) p.alive = false;
+    p.reloadShells = Number(d.shells) || 0;
     p.remoteReload = THREE.MathUtils.clamp(Number(d.reload) || 0, 0, 1);
     p.remoteAds = THREE.MathUtils.clamp(Number(d.ads) || 0, 0, 1);
     p.weapon = d.w; p.hp = d.hp; p.rArmour = d.ar || 0;
@@ -1614,7 +1616,7 @@ export class Game {
       const pos = this.posOf(p);
       const vel = p.ms ? p.ms.vel : p.rvel;
       const air = p.ms ? !p.ms.onGround : !p.rg;
-      p.avatar.update(dt, { reload: this._reloadProgress(p), ads: p.remoteAds || 0, pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, alive: p.alive, weapon: p.weapon });
+      p.avatar.update(dt, { shells: p.reloadShells, reload: this._reloadProgress(p), ads: p.remoteAds || 0, pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, alive: p.alive, weapon: p.weapon });
     }
 
     this._updateCamera(dt, mdx, mdy);
@@ -1732,7 +1734,7 @@ export class Game {
     const W = WEAPONS[L.weapon];
     const reloading = this.time < L.reloadUntil;
     h.setVitals(L.hp, PLAYER.maxHealth, L.alive ? Math.hypot(L.ms.vel[0], L.ms.vel[2]) : 0, this.plant ? (L.alive ? (L.armour || 0) : (L.inv ? L.inv.armour : 0)) : null);
-    h.setWeapon(L.weapon, W.name, L.mag[L.weapon] ?? 0, W.mag, reloading, reloading ? 1 - (L.reloadUntil - this.time) / W.reload : 0);
+    h.setWeapon(L.weapon, W.name, L.mag[L.weapon] ?? 0, W.mag, reloading, this._reloadProgress(L));
     const blinkActive = !!(L.blink && !L.blink.dead);
     h.setAbilities({
       nades: L.nades, nadeMax: GRENADE.max, nadePct: L.nadeT / GRENADE.rechargeTime, nadeLeft: GRENADE.rechargeTime - L.nadeT, bought: !!this.plant,

@@ -42,6 +42,22 @@ for (const { id } of CHARACTERS) {
     pose({ crouched: true, pitch: 0.4 });
     for (const [joint, sample] of samples) assert.ok(sample().distanceTo(rest.get(joint)) > 0.1);
     assert.ok(avatar.legs[0].kn.rotation.x < -1.9);
+    const low = avatar.hips.position.y;
+    pose({}, 1);
+    assert.ok(avatar.hips.position.y > low && avatar.hips.position.y < 0.9);
+    pose({});
+    pose({ ads: 1 });
+    assert.ok(avatar.gunPivot.position.y > 0.39);
+    pose({ reload: 0.5 });
+    assert.ok(avatar.gunPivot.rotation.z > 0.5);
+    pose({ weapon: 'pistol' }, 1);
+    assert.ok(avatar.gunPivot.rotation.x < -0.3);
+    pose({ weapon: 'pistol' });
+    avatar.shoot();
+    pose({ weapon: 'pistol' }, 1);
+    assert.ok(avatar.gunPivot.rotation.x > 0.1);
+    pose({ weapon: 'pistol' });
+    assert.ok(Math.abs(avatar.gunPivot.rotation.x) < 0.01);
     pose({});
   }
   for (const vel of [[0,0,-6], [0,0,6], [6,0,0], [-6,0,0], [4,0,-4]]) {

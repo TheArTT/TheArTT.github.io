@@ -504,7 +504,7 @@ export class ViewModel {
     this.moveSpring = new Spring(60, 0.7);
     this.swayX = 0; this.swayY = 0; this.bob = 0; this.bobAmt = 0; this.ads = 0;
     this.action = null; this.actionT = 0; this.actionDur = 0;
-    this.slideKick = 0; this.time = 0; this.prevVy = 0;
+    this.crouchBlend = 0; this.slideKick = 0; this.time = 0; this.prevVy = 0;
     const fc = document.createElement('canvas'); fc.width = fc.height = 64;
     const fg = fc.getContext('2d'); const grd = fg.createRadialGradient(32, 32, 0, 32, 32, 32);
     grd.addColorStop(0, 'rgba(255,255,240,1)'); grd.addColorStop(0.3, 'rgba(255,210,110,0.85)'); grd.addColorStop(1, 'rgba(255,120,20,0)');
@@ -598,7 +598,7 @@ export class ViewModel {
   }
   quickKnife() { this._show('knife'); this._start('quick', 0.5); }
 
-  update(dt, { ads, speed, onGround, mouseDX, mouseDY, sliding, vy = 0 }) {
+  update(dt, { ads, speed, onGround, mouseDX, mouseDY, sliding, crouched = false, vy = 0 }) {
     dt = Math.max(0, dt);
     this.time += dt;
     const id = this.action === 'quick' ? 'knife' : this.current;
@@ -619,7 +619,10 @@ export class ViewModel {
     const moving = onGround && !sliding ? Math.min(1, speed / 7.6) : 0;
     this.bobAmt += (moving - this.bobAmt) * Math.min(1, dt * 8);
     this.bob += dt * (4 + speed * 1.05);
-    const bk = this.bobAmt * (1 - A * 0.88);
+    const previousCrouch = this.crouchBlend;
+    this.crouchBlend = THREE.MathUtils.damp(previousCrouch, crouched && !sliding ? 1 : 0, 11, dt);
+    const settle = (this.crouchBlend - previousCrouch) / Math.max(dt, 0.001);
+    const bk = this.bobAmt * (1 - A * 0.88) * (1 - this.crouchBlend * 0.55);
 
     const pos = new THREE.Vector3().lerpVectors(m.hip, m.ads, A);
     let rx = 0, ry = 0, rz = 0;
@@ -632,6 +635,9 @@ export class ViewModel {
     pos.x += this.posSpring.x.x * 0.02; pos.y += this.posSpring.x.y * 0.02; pos.z += this.posSpring.x.z * 0.05;
     rx += this.rotSpring.x.x * 0.02; ry += this.rotSpring.x.y * 0.02; rz += this.rotSpring.x.z * 0.02;
     if (sliding) { pos.x -= 0.03 * (1 - A); pos.y -= 0.02; rz += 0.22 * (1 - A); }
+    pos.y += (settle * 0.002 - this.crouchBlend * 0.009) * (1 - A);
+    rz += this.crouchBlend * 0.055 * (1 - A);
+    rx -= settle * 0.006 * (1 - A);
     if (!onGround) pos.y -= 0.01;
 
     if (this.action) {

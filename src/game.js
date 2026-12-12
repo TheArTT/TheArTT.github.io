@@ -667,7 +667,8 @@ export class Game {
     if (W.melee) return;
     if (p.mag[p.weapon] >= W.mag || this.time < p.reloadUntil || !p.alive) return;
     let dur = W.reload, shells = 0;
-    if (W.shells) { shells = W.mag - p.mag[p.weapon]; dur = W.reloadStart + shells * W.reload + W.reloadEnd; p.reloadStart = this.time; p.reloadBase = p.mag[p.weapon]; }
+    if (W.shells) { shells = W.mag - p.mag[p.weapon]; dur = W.reloadStart + shells * W.reload + W.reloadEnd; p.reloadBase = p.mag[p.weapon]; }
+    p.reloadStart = this.time;
     p.reloadUntil = this.time + dur;
     p.reloadWeapon = p.weapon;
     if (p.isLocal) { this.vm.startReload(dur, shells); sfx.reload(null, p.weapon); }
@@ -1375,9 +1376,15 @@ export class Game {
     this.net.send('roster', { bots: this.bots.map(b => [b.p.id, b.p.name, b.p.color, b.p.team || 0, b.p.character]), s });
   }
 
+  _reloadProgress(p) {
+    if (!p.ms) return p.remoteReload || 0;
+    if (p.reloadUntil <= this.time || p.reloadWeapon !== p.weapon) return 0;
+    return (this.time - p.reloadStart) / (p.reloadUntil - p.reloadStart);
+  }
+
   _stateOf(p) {
     const m = p.ms;
-    return { id: p.id, p: m.pos.map(r2), v: m.vel.map(r2), y: r2(p.yaw), pi: r2(p.pitch), c: m.crouching ? 1 : 0, g: m.onGround ? 1 : 0, s: m.sliding ? 1 : 0, a: p.alive ? 1 : 0, w: p.weapon, hp: Math.round(p.hp), ar: Math.round(p.armour || 0) };
+    return { id: p.id, p: m.pos.map(r2), v: m.vel.map(r2), y: r2(p.yaw), pi: r2(p.pitch), c: m.crouching ? 1 : 0, g: m.onGround ? 1 : 0, s: m.sliding ? 1 : 0, a: p.alive ? 1 : 0, w: p.weapon, reload: r2(this._reloadProgress(p)), ads: p.isLocal ? r2(this.view.ads) : 0, hp: Math.round(p.hp), ar: Math.round(p.armour || 0) };
   }
 
   _pushSnap(p, d) {
@@ -1386,6 +1393,8 @@ export class Game {
     if (p.snaps.length > 30) p.snaps.shift();
     if (d.a && !p.alive) p.alive = true;
     if (!d.a && p.alive) p.alive = false;
+    p.remoteReload = THREE.MathUtils.clamp(Number(d.reload) || 0, 0, 1);
+    p.remoteAds = THREE.MathUtils.clamp(Number(d.ads) || 0, 0, 1);
     p.weapon = d.w; p.hp = d.hp; p.rArmour = d.ar || 0;
   }
 
@@ -1605,7 +1614,7 @@ export class Game {
       const pos = this.posOf(p);
       const vel = p.ms ? p.ms.vel : p.rvel;
       const air = p.ms ? !p.ms.onGround : !p.rg;
-      p.avatar.update(dt, { pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, alive: p.alive, weapon: p.weapon });
+      p.avatar.update(dt, { reload: this._reloadProgress(p), ads: p.remoteAds || 0, pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, alive: p.alive, weapon: p.weapon });
     }
 
     this._updateCamera(dt, mdx, mdy);
@@ -1665,7 +1674,7 @@ export class Game {
       this.scoped = !!Wc.scope && v.ads > 0.85;
       const adsMul = Wc.scope ? (this.scoped ? Wc.adsFov : 1 + (0.8 - 1) * v.ads) : 1 + (Wc.adsFov - 1) * v.ads;
       cam.fov = (baseFov + v.fovKick * (1 - v.ads)) * adsMul;
-      this.vm.update(dt, { ads: v.ads > 0.5, speed: sp, onGround: L.ms.onGround, mouseDX: mdx, mouseDY: mdy, sliding: L.ms.sliding, vy: L.ms.vel[1] });
+      this.vm.update(dt, { ads: v.ads > 0.5, speed: sp, onGround: L.ms.onGround, mouseDX: mdx, mouseDY: mdy, sliding: L.ms.sliding, crouched: L.ms.crouching, vy: L.ms.vel[1] });
       this.deathCam = null;
     } else if (this.plant && this._spectate(dt)) {
       this.scoped = false;

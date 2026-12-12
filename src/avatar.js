@@ -211,6 +211,9 @@ export class Avatar {
 
     if (this.importedModel) this.skeleton = bindCharacterModel(this);
     this.breath = 0;
+    this.draw = 0;
+    this.ads = 0;
+    this.reloadPose = 0;
     this.phase = 0;
     this.pose = Object.fromEntries(POSE_KEYS.map(k => [k, 0]));
     this.pose.hipY = 0.9;
@@ -241,7 +244,7 @@ export class Avatar {
       this.root.visible = this.deathT < 1.6;
       return;
     }
-    if (this.dead) { this.dead = false; this.kick = this.meleeT = 0; this.body.rotation.set(0, 0, 0); this.body.position.y = 0; this.tag.visible = true; }
+    if (this.dead) { this.dead = false; this.draw = this.ads = this.reloadPose = this.kick = this.meleeT = 0; this.body.rotation.set(0, 0, 0); this.body.position.y = 0; this.tag.visible = true; }
     this.root.visible = true;
     this.root.position.set(st.pos[0], st.pos[1], st.pos[2]);
     this.root.rotation.y = st.yaw;
@@ -280,7 +283,7 @@ export class Avatar {
         thLz: swing * 0.45 * sr - 0.02, thRz: -swing * 0.45 * sr + 0.02,
       });
     }
-    const k = Math.min(1, dt * 14);
+    const k = this.importedModel && st.crouched ? 1 - Math.exp(-12 * dt) : Math.min(1, dt * 14);
     for (const key of POSE_KEYS) this.pose[key] = lerp(this.pose[key], T[key], k);
     const P = this.pose;
 
@@ -297,10 +300,15 @@ export class Avatar {
     this.head.rotation.x = Math.max(-0.6, Math.min(0.6, st.pitch * 0.5));
 
     // ---- weapon + arms follow aim pitch
-    if (st.weapon !== this.weapon) this.weapon = st.weapon;
+    if (st.weapon !== this.weapon) {
+      this.weapon = st.weapon;
+      this.draw = 1;
+      this.reloadPose = 0;
+      if (this.kick === 1) this.draw = 0;
+    }
     for (const w of ['rifle', 'pistol', 'sniper', 'smg', 'shotgun', 'hcannon', 'bazooka']) this[w].visible = st.weapon === w && !(this.meleeT > 0);
     this.knife.visible = st.weapon === 'knife' || this.meleeT > 0;
-    this.kick = Math.max(0, this.kick - dt * 10);
+    this.kick *= Math.exp(-16 * dt);
     const aim = st.pitch - P.lean; // keep the gun on the aim line, compensating torso lean
     this.gunPivot.rotation.set(aim, 0, 0);
     this.gunPivot.position.z = -0.18 + this.kick * 0.06;
@@ -309,16 +317,34 @@ export class Avatar {
     if (this.meleeT > 0) { this.meleeT -= dt; meleeSwing = Math.sin((1 - this.meleeT / 0.32) * Math.PI); }
     const armUp = 1.2 + aim;
     if (st.weapon === 'knife' || this.meleeT > 0) {
-      AR.el.rotation.y = AL.el.rotation.y = 0;
+      this.gunPivot.position.y = 0.3;
+      this.reloadPose = this.ads = 0;
       AR.sh.rotation.set(0.5 + meleeSwing * 1.4 + Math.sin(ph) * -0.3 * amp, 0, -0.1 - meleeSwing * 0.5);
       AR.el.rotation.set(0.6 - meleeSwing * 0.4, 0, 0);
       AL.sh.rotation.set(Math.sin(ph) * 0.5 * amp, 0, 0.12); AL.el.rotation.set(0.3, 0, 0);
     } else if (this.importedModel) {
-      // The uploaded gloves extend forward in the rest pose.
-      AR.sh.rotation.set(0.82 + aim, 0.48, -0.10);
-      AR.el.rotation.set(0.83, 0.36, 0);
-      AL.sh.rotation.set(1.02 + aim, -0.56, 0.15);
-      AL.el.rotation.set(0.40, -0.34, 0);
+      const reload = st.reload || 0;
+      this.reloadPose = lerp(this.reloadPose, Math.sin(Math.PI * reload), k);
+      this.ads = lerp(this.ads, st.ads || 0, k);
+      this.draw *= Math.exp(-10 * dt);
+      const crouch = THREE.MathUtils.smoothstep(0.92 - P.hipY, 0, 0.5);
+      const strideBob = st.airborne || st.sliding ? 0 : Math.sin(ph * 2) * amp * (1 - this.ads);
+      const tuck = this.draw * 0.52 + this.reloadPose * 0.33;
+      const lift = this.ads * 0.10 + crouch * 0.035 + strideBob * 0.012;
+      const recoil = this.kick * (st.weapon === 'pistol' || st.weapon === 'hcannon' ? 0.24 : 0.13);
+      const roll = this.reloadPose * 0.55 + this.draw * 0.24 - crouch * 0.06;
+      this.gunPivot.rotation.set(aim + recoil - tuck, -this.reloadPose * 0.25, roll);
+      this.gunPivot.position.y = 0.3 + lift - tuck * 0.1;
+      this.gunPivot.position.z += this.reloadPose * 0.07;
+      this.torso.rotation.x += this.kick * 0.045;
+      this.head.rotation.x += crouch * 0.18 - this.ads * 0.09;
+
+      const reach = aim + lift * 1.65 + recoil * 0.6 - tuck;
+      const handDip = this.reloadPose * (0.5 - 0.5 * Math.cos(2 * Math.PI * reload));
+      AR.sh.rotation.set(0.82 + reach, 0.48 + roll * 0.25, -0.10);
+      AR.el.rotation.set(0.83 + recoil, 0.36, 0);
+      AL.sh.rotation.set(1.02 + reach - handDip * 0.7, -0.56, 0.15);
+      AL.el.rotation.set(0.40 + handDip * 0.55 + recoil, -0.34, 0);
     } else {
       AR.sh.rotation.set(armUp, 0, -0.18);
       AR.el.rotation.set(0.45, 0, 0);

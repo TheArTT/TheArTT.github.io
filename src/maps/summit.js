@@ -1,3 +1,4 @@
+import { supplies } from './supplies.js';
 import * as THREE from 'three';
 import { createKit, buildNav, mirrorList } from '../mapkit.js';
 import { mergeByMaterial } from '../merge.js';
@@ -33,31 +34,6 @@ function skyline(group) {
   }
   mergeByMaterial(scenery);
   group.add(scenery);
-}
-
-function supplies(group) {
-  const items = [];
-  for (const [x, y, z] of mirrorList([[-24, 0, -18], [21, 0, -9], [0, 0, -19], [6, 4, 0]])) {
-    const health = Math.abs(x) > 10;
-    const mesh = new THREE.Group();
-    const color = health ? '#ff364c' : '#27ebff';
-    const bright = new THREE.MeshBasicMaterial({ color });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.035, 6, 24), bright);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(x, y + 0.06, z);
-    group.add(ring, mesh);
-    mesh.position.set(x, y + 0.85, z);
-    if (health) {
-      mesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.62, 0.34), bright));
-      const white = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-      for (const w of [0.12, 0.42]) mesh.add(new THREE.Mesh(new THREE.BoxGeometry(w, 0.54 - w, 0.36), white));
-    } else {
-      mesh.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.45), bright));
-      mesh.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.53), new THREE.MeshBasicMaterial({ wireframe: true })));
-    }
-    items.push({ x, y, z, health, color, mesh, ring, readyAt: 0 });
-  }
-  return items;
 }
 
 export function build(world, scene) {
@@ -164,7 +140,10 @@ export function build(world, scene) {
   const afkSpawns = K.afkBox(35);
   const { group, padRings } = K.finalize(scene);
   skyline(group);
-  const pickups = supplies(group);
+  const pickups = supplies(group, {
+    healthSpots: mirrorList([[-24, 0, -18], [21, 0, -9]]),
+    blinkSpots: mirrorList([[0, 0, -19], [6, 4, 0]]),
+  });
   const nav = buildNav(world, { half, centre: { road: [0, 0, 0], bridge: [0, 4, 0] },
     links: [['a_steps', 'a_landing']] });
   const north = [-9, -6, -3, 0, 3, 6, 9].map(x => [x, 0, -40]);

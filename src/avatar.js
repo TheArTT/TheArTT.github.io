@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { reloadMotion } from './reload-motion.js';
 import { vx9Body, vx9Inset } from './vx9.js';
+import { longboltBody } from './longbolt.js';
 import { hornetShell } from './hornet.js';
 import { mergeByMaterial, bakeVertexColors } from './merge.js';
 import { getCharacter } from './characters.js';
@@ -9,7 +10,7 @@ import { bindCharacterModel, hasCharacterModel } from './character-models.js';
 
 const VC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 });
 
-let remoteHornet, remoteVx9;
+let remoteHornet, remoteVx9, remoteLongbolt;
 const shared = {};
 function mat(color, emissive, extra = {}) {
   const k = color + (emissive || '') + JSON.stringify(extra);
@@ -180,11 +181,10 @@ export class Avatar {
     this.pistol = group(this.gunPivot);
     box(this.pistol, 0.05, 0.08, 0.24, dark, 0, 0, -0.26);
     box(this.pistol, 0.052, 0.02, 0.18, plate, 0, 0.045, -0.26);
-    this.sniper = group(this.gunPivot);
-    box(this.sniper, 0.07, 0.1, 0.6, dark, 0, 0, -0.2);
-    box(this.sniper, 0.03, 0.03, 0.42, dark, 0, 0.01, -0.68);
-    box(this.sniper, 0.06, 0.06, 0.26, plate, 0, 0.09, -0.16);
-    box(this.sniper, 0.05, 0.14, 0.08, dark, 0, -0.11, -0.08);
+    this.sniper = group(this.gunPivot, 0, -0.03, -0.02);
+    box(this.sniper, 0.05, 0.09, 0.09, dark, 0, -0.065, -0.07);
+    box(this.sniper, 0.052, 0.012, 0.092, plate, 0, -0.11, -0.07);
+    box(this.sniper, 0.044, 0.11, 0.05, dark, 0, -0.08, 0.1);
     this.smg = group(this.gunPivot);
     this.smg.position.set(0, -0.032, -0.05);
     box(this.smg, 0.04, 0.16, 0.05, dark, 0, -0.10, -0.13);
@@ -215,16 +215,23 @@ export class Avatar {
     bakeVertexColors(this.root, VC_MAT, o => o.material.emissiveIntensity > 0 || o.material.metalness > 0.5);
     mergeByMaterial(this.root);
     if (!remoteVx9) {
+      const colors = { metal: joint, poly: mat('#282e37'), dark, rubber: mat('#111419'), grey: mat('#7d8696'), accent: new THREE.MeshStandardMaterial() };
       remoteVx9 = new THREE.Group();
-      const colors = { metal: joint, poly: mat('#282e37'), dark, rubber: mat('#111419'), accent: new THREE.MeshStandardMaterial() };
       vx9Body(remoteVx9, colors);
       vx9Inset(remoteVx9, colors);
-      mergeByMaterial(remoteVx9);
-      remoteVx9.children.find(mesh => mesh.material === colors.accent).name = 'accent';
+      remoteLongbolt = new THREE.Group();
+      longboltBody(remoteLongbolt, colors);
+      for (const model of [remoteVx9, remoteLongbolt]) {
+        mergeByMaterial(model);
+        model.children.find(mesh => mesh.material === colors.accent).name = 'accent';
+      }
     }
     this.rifleShell = remoteVx9.clone();
     this.rifleShell.getObjectByName('accent').material = plate;
     this.rifle.add(this.rifleShell);
+    this.longboltShell = remoteLongbolt.clone();
+    this.longboltShell.getObjectByName('accent').material = plate;
+    this.sniper.add(this.longboltShell);
     if (!remoteHornet) {
       remoteHornet = new THREE.Group();
       hornetShell(remoteHornet, mat('#262e3b'), dark, mat('#ffae19'));
@@ -410,6 +417,7 @@ export class Avatar {
     scene.remove(this.root);
     this.tag.material.map.dispose(); this.tag.material.dispose();
     this.skeleton?.dispose();
+    this.sniper.remove(this.longboltShell);
     this.rifle.remove(this.rifleShell);
     this.smg.remove(this.shell); // Shared geometry belongs to the cached model.
     this.root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.geometry.dispose(); });

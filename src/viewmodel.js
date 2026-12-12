@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { reloadMotion } from './reload-motion.js';
 import { vx9Body, vx9Inset, vx9Badge } from './vx9.js';
+import { longboltBody, longboltGlass } from './longbolt.js';
 import { hornetShell } from './hornet.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeByMaterial } from './merge.js';
@@ -162,24 +163,43 @@ function buildRifle(P) {
 // ------------------------------------------------------------------ sniper
 function buildSniper(P) {
   const g = new THREE.Group();
-  roundedBox(g, 0.07, 0.072, 0.46, P.metal, 0, 0.03, -0.04, 0.009);// receiver
-  box(g, 0.072, 0.02, 0.4, P.accent, 0, -0.012, -0.06);                // accent chassis line
-  roundedBox(g, 0.078, 0.07, 0.3, P.poly, 0, 0.025, -0.36, 0.009);// handguard
-  for (let i = 0; i < 5; i++) for (const sd of [-1, 1]) box(g, 0.004, 0.02, 0.03, P.dark, sd * 0.039, 0.03, -0.25 - i * 0.05);
-  cylZ(g, 0.012, 0.5, P.metal, 0, 0.03, -0.72);                        // barrel
-  for (let i = 0; i < 4; i++) box(g, 0.004, 0.004, 0.42, P.dark, Math.cos(i * 1.57) * 0.0115, 0.03 + Math.sin(i * 1.57) * 0.0115, -0.74);
-  cylZ(g, 0.022, 0.09, P.dark, 0, 0.03, -1.0, 8);                      // muzzle brake
-  for (const sd of [-1, 1]) box(g, 0.008, 0.012, 0.05, P.grey, sd * 0.021, 0.03, -1.0);
-  // scope
-  cylZ(g, 0.022, 0.34, P.poly, 0, 0.115, -0.08, 16);
-  cylZ(g, 0.034, 0.09, P.poly, 0, 0.115, -0.29, 16);
-  cylZ(g, 0.03, 0.07, P.poly, 0, 0.115, 0.12, 16);
-  const lensF = cylZ(g, 0.03, 0.004, P.lens, 0, 0.115, -0.337, 16);
-  const lensB = cylZ(g, 0.026, 0.004, P.lens, 0, 0.115, 0.157, 16);
-  const tur = new THREE.CylinderGeometry(0.014, 0.014, 0.03, 10);
-  const t1 = new THREE.Mesh(tur, P.accent); t1.position.set(0, 0.148, -0.08); g.add(t1);
-  const t2 = new THREE.Mesh(tur, P.poly); t2.rotation.z = Math.PI / 2; t2.position.set(0.033, 0.115, -0.08); g.add(t2);
-  for (const z of [-0.17, 0.02]) box(g, 0.05, 0.05, 0.03, P.dark, 0, 0.085, z);   // rings
+  longboltBody(g, P, true);
+  longboltGlass(g, P);
+  for (let i = 0; i < 36; i++) {
+    const angle = i * Math.PI / 18;
+    const x = Math.cos(angle), y = Math.sin(angle);
+    box(g, 0.003, 0.003, 0.029, P.dark, x * 0.035, 0.115 + y * 0.035, 0.128, 0, 0, angle);
+    if (i % 3 === 0) {
+      box(g, 0.003, 0.0014, 0.001, i % 9 ? P.grey : P.accent, x * 0.029, 0.115 + y * 0.029, 0.1655, 0, 0, angle);
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (const z of [-0.168, -0.024, 0.112, 0.165]) {
+      cylZ(g, 0.006, 0.006, P.grey, side * 0.037, 0.016, z, 12).rotation.y = Math.PI / 2;
+      cylZ(g, 0.003, 0.002, P.dark, side * 0.04, 0.016, z, 6).rotation.y = Math.PI / 2;
+    }
+    box(g, 0.003, 0.005, 0.115, P.accent, side * 0.025, 0.04, 0.252);
+  }
+  for (let i = 0; i < 10; i++) {
+    box(g, 0.045, 0.002, 0.005, P.poly, 0, 0.079, 0.289 + i * 0.011);
+  }
+  for (const z of [-1.028, -1.01, -0.992, -0.974, -0.56, -0.536]) {
+    cylZ(g, 0.024, 0.008, P.dark, 0, 0.03, z, 32);
+  }
+  for (const side of [false, true]) {
+    const dial = new THREE.Group();
+    dial.position.set(0, 0.115, -0.08);
+    if (side) dial.rotation.z = -Math.PI / 2;
+    for (const [radius, height, y, material] of [
+      [0.018, 0.019, 0.026, P.metal], [0.019, 0.003, 0.036, P.accent],
+      [0.019, 0.01, 0.042, P.poly], [0.014, 0.002, 0.048, P.grey],
+    ]) {
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 32), material);
+      disc.position.y = y;
+      dial.add(disc);
+    }
+    g.add(dial);
+  }
   // magazine + grip + trigger
   const mag = new THREE.Group(); g.add(mag);
   box(mag, 0.05, 0.09, 0.09, P.poly, 0, -0.065, -0.07);
@@ -187,22 +207,17 @@ function buildSniper(P) {
   box(g, 0.044, 0.11, 0.05, P.poly, 0, -0.08, 0.1, -0.3);
   box(g, 0.008, 0.006, 0.07, P.metal, 0, -0.04, 0.04);
   box(g, 0.006, 0.022, 0.008, P.metal, 0, -0.028, 0.05, -0.2);
-  // skeleton stock
-  box(g, 0.05, 0.03, 0.3, P.poly, 0, 0.04, 0.33);
-  box(g, 0.05, 0.03, 0.26, P.poly, 0, -0.04, 0.35, 0.18);
-  box(g, 0.054, 0.12, 0.03, P.accent, 0, 0.0, 0.49);
-  box(g, 0.046, 0.025, 0.12, P.grey, 0, 0.066, 0.36);                  // cheek riser
+  for (const side of [-1, 1]) {
+    for (const z of [-0.094, -0.07, -0.046]) {
+      roundedBox(mag, 0.005, 0.06, 0.009, P.dark, side * 0.025, -0.069, z, 0.001);
+    }
+  }
   // folded bipod
   for (const sd of [-1, 1]) {
     box(g, 0.012, 0.018, 0.23, P.metal, sd * 0.026, -0.025, -0.55);
     box(g, 0.018, 0.025, 0.035, P.poly, sd * 0.026, -0.025, -0.45);
     box(g, 0.017, 0.012, 0.045, P.rubber, sd * 0.026, -0.025, -0.66);
   }
-  // Scope focus ring and a reinforced adjustable cheek pad.
-  cylZ(g, 0.035, 0.035, P.metal, 0, 0.115, -0.22, 16);
-  cylZ(g, 0.037, 0.012, P.poly, 0, 0.115, -0.24, 16);
-  box(g, 0.065, 0.018, 0.17, P.rubber, 0, 0.075, 0.35);
-  for (const z of [0.29, 0.33, 0.37, 0.41]) box(g, 0.067, 0.003, 0.012, P.dark, 0, 0.085, z);
   // bolt (pivots around the bore axis, slides back)
   const bolt = new THREE.Group(); bolt.position.set(0, 0.04, 0.1); g.add(bolt);
   box(bolt, 0.055, 0.012, 0.012, P.grey, 0.04, 0, 0);

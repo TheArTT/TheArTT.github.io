@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeByMaterial, bakeVertexColors } from './merge.js';
 import { getCharacter } from './characters.js';
+import { cloneCharacterModel } from './character-models.js';
 
 const VC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 });
 
@@ -46,6 +47,26 @@ export class Avatar {
     const visor = mat('#0b0c10', color), joint = mat('#4b5262');
     this.root = new THREE.Group();
     this.body = group(this.root);                        // falls over on death
+    const importedModel = cloneCharacterModel(character.id);
+    if (importedModel) {
+      this.importedModel = true;
+      this.model = importedModel;
+      this.modelHeight = importedModel.userData.height || 1.9;
+      importedModel.rotation.y = importedModel.userData.frontYaw || 0;
+      this.modelPivot = group(this.body, 0, this.modelHeight * 0.5, 0);
+      importedModel.position.y = -this.modelHeight * 0.5;
+      this.modelPivot.add(importedModel);
+      this.muzzle = new THREE.Object3D();
+      this.muzzle.position.set(0, 0.38, -0.56);
+      this.modelPivot.add(this.muzzle);
+      this.tag = makeNameTag(name, color);
+      this.tag.position.y = this.modelHeight + 0.25;
+      this.root.add(this.tag);
+      this.phase = 0;
+      this.kick = 0; this.meleeT = 0;
+      this.dead = false; this.deathT = 0; this.weapon = 'rifle';
+      return;
+    }
     this.hips = group(this.body, 0, 0.9, 0);
     box(this.hips, 0.42, 0.16, 0.26, suit, 0, 0.02, 0);
     // legs: thigh -> knee -> shin -> foot
@@ -234,6 +255,20 @@ export class Avatar {
     const side = st.vel[0] * cy + st.vel[2] * -sy;
     const speed = Math.hypot(st.vel[0], st.vel[2]);
     const amp = Math.min(1, speed / 6.5);
+    if (this.importedModel) {
+      if (!st.airborne && !st.sliding) this.phase += (speed * dt / (st.crouched ? 0.9 : 1.5)) * Math.PI;
+      const crouch = st.sliding ? 0.52 : st.crouched ? 0.78 : 1;
+      const bob = st.airborne || st.sliding ? 0 : Math.abs(Math.cos(this.phase)) * 0.035 * amp;
+      const forwardLean = Math.max(-0.2, Math.min(0.2, -fwd * 0.012));
+      const sideLean = Math.max(-0.12, Math.min(0.12, -side * 0.012));
+      this.kick = Math.max(0, this.kick - dt * 10);
+      this.model.scale.y = crouch;
+      this.model.position.y = -this.modelHeight * 0.5 * crouch;
+      this.modelPivot.position.y = this.modelHeight * 0.5 * crouch + bob;
+      this.modelPivot.rotation.set(st.sliding ? 0.28 : forwardLean - st.pitch * 0.08 - this.kick * 0.05, 0, sideLean);
+      this.tag.position.y = this.modelHeight * crouch + 0.25 + bob;
+      return;
+    }
     const stride = st.crouched ? 0.9 : 1.5;
     if (!st.airborne && !st.sliding) this.phase += (speed * dt / stride) * Math.PI;
     const ph = this.phase;
@@ -307,6 +342,6 @@ export class Avatar {
   dispose(scene) {
     scene.remove(this.root);
     this.tag.material.map.dispose(); this.tag.material.dispose();
-    this.root.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+    if (!this.importedModel) this.root.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
   }
 }

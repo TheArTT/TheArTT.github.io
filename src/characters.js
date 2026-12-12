@@ -3,6 +3,8 @@ export const CHARACTERS = [
   { id: 'rivet', name: 'Rivet', detail: 'Heavy helmet, reinforced armor and sand colored webbing.', accent: '#ff9c55', suit: '#514239', gear: '#37302b', cloth: '#97866e' },
   { id: 'glitch', name: 'Glitch', detail: 'Recon optics, twin comms fins and violet trim.', accent: '#c097ff', suit: '#37384a', gear: '#282b3a', cloth: '#78788c' },
   { id: 'moss', name: 'Moss', detail: 'Field hood, utility pouches and olive armor.', accent: '#a2de79', suit: '#46503d', gear: '#30392d', cloth: '#78805c' },
+  { id: 'scout', name: 'Scout', detail: 'Scout-HD operator model with lightweight field gear.', accent: '#63c9ad', suit: '#435047', gear: '#313b36', cloth: '#748176' },
+  { id: 'soldier', name: 'Soldier', detail: 'Soldier-HD operator model with modern combat kit.', accent: '#e5b05a', suit: '#514d3c', gear: '#37382f', cloth: '#898064' },
 ];
 
 export function getCharacter(id) {

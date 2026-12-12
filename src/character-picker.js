@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Avatar } from './avatar.js';
 import { CHARACTERS, getCharacter } from './characters.js';
+import { loadCharacterModels } from './character-models.js';
 
 const dialog = document.getElementById('character-picker');
 const form = dialog.querySelector('form');
@@ -37,7 +38,7 @@ function renderPortraits() {
     for (const { id, name, accent } of CHARACTERS) {
       const avatar = new Avatar(accent, name, id);
       avatar.tag.visible = false;
-      avatar.gunPivot.visible = false;
+      if (avatar.gunPivot) avatar.gunPivot.visible = false;
       scene.add(avatar.root);
       try {
         renderer.render(scene, camera);
@@ -53,22 +54,40 @@ function renderPortraits() {
 }
 
 let portraitsReady = false;
-export function chooseCharacter(previous) {
-  if (!portraitsReady) {
-    try {
-      renderPortraits();
-      portraitsReady = true;
-    } catch (error) {
-      console.warn('Character previews unavailable', error);
-    }
-    dialog.classList.toggle('portraits-ready', portraitsReady);
+let portraitsPromise = null;
+function preparePortraits() {
+  if (portraitsReady) return Promise.resolve(true);
+  if (!portraitsPromise) {
+    portraitsPromise = (async () => {
+      let modelsLoaded = true;
+      try { await loadCharacterModels(); }
+      catch (error) { modelsLoaded = false; console.warn('Character models unavailable', error); }
+      try {
+        renderPortraits();
+        portraitsReady = true;
+        dialog.classList.add('portraits-ready');
+      } catch (error) {
+        console.warn('Character previews unavailable', error);
+      }
+      return modelsLoaded;
+    })();
   }
+  return portraitsPromise;
+}
+
+export function chooseCharacter(previous) {
   const selected = form.elements.character;
   selected.value = getCharacter(previous).id;
+  const confirm = document.getElementById('character-confirm');
+  const description = document.getElementById('character-description');
+  confirm.disabled = !portraitsReady;
+  description.textContent = portraitsReady
+    ? 'Appearance only. All six play the same.'
+    : 'Loading operator models…';
   dialog.showModal();
   form.querySelector(':checked').focus();
 
-  return new Promise(resolve => {
+  const choice = new Promise(resolve => {
     const finish = (character) => {
       form.onsubmit = null;
       dialog.oncancel = null;
@@ -86,4 +105,14 @@ export function chooseCharacter(previous) {
     };
     document.getElementById('character-back').onclick = () => finish(null);
   });
+  if (!portraitsReady) {
+    preparePortraits().then(modelsLoaded => {
+      if (!dialog.open) return;
+      confirm.disabled = false;
+      description.textContent = modelsLoaded
+        ? 'Appearance only. All six play the same.'
+        : 'Some operator models could not load; previews use the standard characters.';
+    });
+  }
+  return choice;
 }

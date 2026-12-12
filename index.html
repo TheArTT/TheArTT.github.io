@@ -6,7 +6,7 @@
 <title>Hoptown — fast browser FPS</title>
 <meta name="description" content="Hoptown: a fast-movement browser arena shooter. Bunny hop, slide, blink and frag your friends.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%233ec1ff%27/%3E%3Cpath d=%27M8 24V8h4v6h8V8h4v16h-4v-6h-8v6z%27 fill=%27%2306202b%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=characters-1">
+<link rel="stylesheet" href="style.css?v=characters-2">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -14,7 +14,7 @@
 <dialog id="character-picker" aria-labelledby="character-title">
   <form>
     <h2 id="character-title">Choose your character</h2>
-    <p>Appearance only. All four play the same.</p>
+    <p id="character-description">Appearance only. All six play the same.</p>
     <fieldset id="character-options" aria-label="Characters"></fieldset>
     <div class="character-actions">
       <button type="button" id="character-back">Back</button>
@@ -233,6 +233,6 @@
 </div>
 
 <noscript>Hoptown needs JavaScript and WebGL.</noscript>
-<script type="module" src="dist/game.js?v=oasis-1"></script>
+<script type="module" src="dist/game.js?v=operators-1"></script>
 </body>
 </html>

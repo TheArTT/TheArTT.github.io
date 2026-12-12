@@ -660,7 +660,7 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 #character-picker::backdrop { background: #080d13d9; }
 #character-title { margin: 0; font-size: clamp(23px, 4vw, 36px); }
 #character-picker p { margin: 6px 0 22px; color: #a7b3bd; }
-#character-options { min-width: 0; padding: 0; margin: 0; border: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+#character-options { min-width: 0; padding: 0; margin: 0; border: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .character-option { position: relative; display: flex; cursor: pointer; }
 .character-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .character-card {
@@ -689,6 +689,7 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 .character-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 .character-actions button { padding: 10px 16px; border: 1px solid #495763; border-radius: 8px; background: #171f28; color: #edf2f4; font-weight: 800; }
 #character-confirm { background: #ffb35c; border-color: #ffb35c; color: #10161c; }
+#character-actions button:disabled { opacity: 0.55; cursor: wait; }
 @media (max-width: 630px) {
   #character-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .character-card canvas { max-height: 132px; object-fit: contain; }

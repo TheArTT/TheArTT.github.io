@@ -1,6 +1,6 @@
 // First-person weapons (original procedural designs) with spring-based animation.
 import * as THREE from 'three';
-import { vx9Body, vx9Inset } from './vx9.js';
+import { vx9Body, vx9Inset, vx9Badge } from './vx9.js';
 import { hornetShell } from './hornet.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeByMaterial } from './merge.js';
@@ -81,7 +81,7 @@ function buildRifle(P) {
   vx9Body(g, P);
   // Layer the surfaces nearest the camera.
   roundedBox(g, 0.079, 0.072, 0.018, P.poly, 0, 0.032, 0.102, 0.004);
-  roundedBox(g, 0.066, 0.062, 0.006, P.metal, 0, 0.032, 0.111, 0.0015);
+  vx9Badge(roundedBox(g, 0.066, 0.062, 0.006, P.metal, 0, 0.032, 0.111, 0.0015));
   roundedBox(g, 0.043, 0.004, 0.107, P.dark, 0, 0.067, 0.253, 0.001);
   for (let i = 0; i < 10; i++) {
     for (const sign of [-1, 1]) {

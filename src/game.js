@@ -20,6 +20,8 @@ import { loadoutHtml, LOADOUT_KEYS } from './panels.js';
 // sheet materials bullets go through (with reduced damage)
 const PENETRABLE = new Set(['plywood', 'drywall', 'bglass']);
 
+const BOT_CHARACTERS = ['scout', 'soldier', 'hopper', 'rivet', 'glitch', 'moss'];
+
 const now = () => performance.now() / 1000;
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -485,7 +487,7 @@ export class Game {
       const used = new Set([...this.players.values()].map(p => p.name));
       let name = BOT_NAMES.find(x => !used.has(x)) || 'Bot' + n;
       const id = this.selfId + ':b' + Math.random().toString(36).slice(2, 6);
-      const p = this.addPlayer(id, { name, isBot: true, owner: this.selfId, team: this.teams ? this._pickTeam() : null });
+      const p = this.addPlayer(id, { name, character: BOT_CHARACTERS[n % BOT_CHARACTERS.length], isBot: true, owner: this.selfId, team: this.teams ? this._pickTeam() : null });
       const bot = new Bot(this, p, this.difficulty);
       if (n % 4 === 3) bot.role = 'sniper';
       p.loadout = this._botLoadout(bot);
@@ -1155,9 +1157,9 @@ export class Game {
     net.on('roster', (d, from) => {
       if (from !== this.hostId) return;
       const ids = new Set();
-      for (const [id, name, color, team] of d.bots) {
+      for (const [id, name, color, team, character] of d.bots) {
         ids.add(id);
-        if (!this.players.has(id)) this.addPlayer(id, { name, color, isBot: true, owner: from, team: team || null });
+        if (!this.players.has(id)) this.addPlayer(id, { name, color, character, isBot: true, owner: from, team: team || null });
       }
       for (const p of [...this.players.values()]) if (p.isBot && p.owner === from && !ids.has(p.id)) this.removePlayer(p.id);
       for (const [id, s] of Object.entries(d.s || {})) {
@@ -1370,7 +1372,7 @@ export class Game {
     this.lastRosterSend = this.time;
     const s = {};
     for (const p of this.players.values()) s[p.id] = [p.kills, p.deaths, p.score, p.streak, p.best, p.wins, p.afk ? 1 : 0, p.team || 0, p.color];
-    this.net.send('roster', { bots: this.bots.map(b => [b.p.id, b.p.name, b.p.color, b.p.team || 0]), s });
+    this.net.send('roster', { bots: this.bots.map(b => [b.p.id, b.p.name, b.p.color, b.p.team || 0, b.p.character]), s });
   }
 
   _stateOf(p) {

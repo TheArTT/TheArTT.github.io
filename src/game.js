@@ -1031,7 +1031,38 @@ export class Game {
     this._sendMatch();
   }
 
+  // Personal pickups follow the same local ownership as health and blink.
+  _updatePickups(player) {
+    const [x, y, z] = player.ms.pos;
+    for (const item of this.map.pickups) {
+      item.mesh.visible = item.ring.visible = this.time >= item.readyAt;
+      if (!item.mesh.visible) continue;
+      item.mesh.rotation.y = this.time * 2;
+      item.mesh.position.y = item.y + 0.85 + Math.sin(this.time * 3) * 0.12;
+      if (!player.alive || player.afk || this.match.phase === 'end' || this.plant?.frozen ||
+          Math.abs(y - item.y) > 1.4 || Math.hypot(x - item.x, z - item.z) > 1.1) continue;
+      if (item.health) {
+        const gain = Math.min(35, PLAYER.maxHealth - player.hp);
+        if (gain <= 0) continue;
+        player.hp += gain;
+        this.hud.feedText('Health +' + Math.round(gain), item.color);
+      } else {
+        if (player.blinkCd <= 0 || player.blink) continue;
+        player.blinkCd = 0;
+        this.hud.feedText('Blink ready', item.color);
+      }
+      item.readyAt = this.time + 20;
+      item.mesh.visible = item.ring.visible = false;
+    }
+  }
+
   _onPhase(ph) {
+    if (ph === 'warmup' || ph === 'play') {
+      for (const item of this.map.pickups || []) {
+        item.readyAt = 0;
+        item.mesh.visible = item.ring.visible = true;
+      }
+    }
     if (ph === 'warmup') {
       for (const p of this.players.values()) { p.kills = 0; p.deaths = 0; p.score = 0; p.streak = 0; p.best = 0; p.caps = 0; }
       this.teamScore = { A: 0, B: 0 };
@@ -1622,6 +1653,7 @@ export class Game {
     this._updateCamera(dt, mdx, mdy);
     this.effects.update(dt, this.camera.position);
     this.brk.update(dt);
+    if (this.map.pickups) this._updatePickups(L);
     for (const r of this.map.padRings) { r.position.y = (r.userData.baseY || 0.3) + (this.time * 0.8 % 1) * 1.2; r.material.opacity = 0.6 * (1 - (this.time * 0.8 % 1)); }
     this._updateFlagMeshes(dt);
     this._updateHud(dt, keys);

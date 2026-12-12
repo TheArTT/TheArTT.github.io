@@ -129,7 +129,7 @@ function paintSel() {
     b.classList.toggle('on', active);
     b.setAttribute('aria-pressed', String(active));
     b.classList.toggle('na', !available);
-    b.title = available ? '' : 'Plant & defuse runs on Saltworks and Sunstone';
+    b.title = available ? '' : 'Choose a map with plant sites for this mode';
   });
   document.querySelectorAll('#pause-map-seg button').forEach(b => { b.classList.toggle('na', !mapOk(b.dataset.map, pMode)); });
   document.querySelectorAll('#mode-seg button').forEach(b => {

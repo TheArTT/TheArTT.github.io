@@ -22,7 +22,7 @@ export class Minimap {
 
   // Render the map's colliders top-down into an offscreen image once per map.
   rebuild() {
-    const boxes = this.g.world.boxes.filter(b => b.max[1] < 40 && b.min[1] > -0.5);
+    const boxes = this.g.world.boxes.filter(b => b.max[1] < 40 && b.min[1] > -0.5 && b.min[1] < (this.g.map.mmCeiling ?? Infinity));
     const inv = this.g.world.boxes.filter(b => b.tag === 'invisible');
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (const b of inv.length ? inv : boxes) { minX = Math.min(minX, b.max[0]); maxX = Math.max(maxX, b.min[0]); minZ = Math.min(minZ, b.max[2]); maxZ = Math.max(maxZ, b.min[2]); }
@@ -93,6 +93,9 @@ export class Minimap {
 
   _markers() {
     const g = this.g, L = g.local, out = [];
+    for (const item of g.map.pickups || []) {
+      if (item.mesh.visible) out.push({ kind: 'pickup', x: item.x, z: item.z, color: item.color, health: item.health });
+    }
     for (const o of g.players.values()) {
       if (o === L || !o.alive || o.afk) continue;
       const p = g.posOf(o);
@@ -114,7 +117,17 @@ export class Minimap {
   _drawMarker(c, m, px, py, s = 1, rot = 0) {
     c.save(); c.translate(px, py);
     c.lineWidth = 2 * s; c.strokeStyle = '#111';
-    if (m.kind === 'ally') {
+    if (m.kind === 'pickup') {
+      c.rotate(-rot + (m.health ? 0 : Math.PI / 4));
+      c.fillStyle = m.color;
+      c.fillRect(-4 * s, -4 * s, 8 * s, 8 * s);
+      c.strokeRect(-4 * s, -4 * s, 8 * s, 8 * s);
+      if (m.health) {
+        c.fillStyle = '#fff';
+        c.fillRect(-3 * s, -s, 6 * s, 2 * s);
+        c.fillRect(-s, -3 * s, 2 * s, 6 * s);
+      }
+    } else if (m.kind === 'ally') {
       c.fillStyle = m.color; c.beginPath(); c.arc(0, 0, 5 * s, 0, 6.283); c.fill(); c.stroke();
     } else if (m.kind === 'enemy') {
       c.globalAlpha = m.fade; c.fillStyle = m.color;

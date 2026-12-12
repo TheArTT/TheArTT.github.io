@@ -1,5 +1,6 @@
 // First-person weapons (original procedural designs) with spring-based animation.
 import * as THREE from 'three';
+import { hornetFinish, paintHornet } from './hornet.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeByMaterial } from './merge.js';
 import { WEAPONS } from './config.js';
@@ -248,32 +249,49 @@ function buildPistol(P) {
 // ------------------------------------------------------------------ SMG (Hornet)
 function buildSmg(P) {
   const g = new THREE.Group();
-  roundedBox(g, 0.07, 0.078, 0.3, P.metal, 0, 0.032, -0.1, 0.009);// receiver
-  box(g, 0.072, 0.03, 0.26, P.poly, 0, -0.022, -0.08);                // lower
-  box(g, 0.074, 0.012, 0.17, P.accent, 0, 0.075, -0.11);             // top accent
+  const amber = M('hornetAmber', '#ffae16', { roughness: 0.31, metalness: 0.38 });
+  const graphite = M('hornetGraphite', '#262e3b', { roughness: 0.32, metalness: 0.52 });
+  paintHornet(roundedBox(g, 0.07, 0.078, 0.3, hornetFinish(), 0, 0.032, -0.1, 0.005));// receiver
+  box(g, 0.072, 0.03, 0.26, graphite, 0, -0.022, -0.08);                // lower
+  roundedBox(g, 0.074, 0.012, 0.17, graphite, 0, 0.075, -0.11, 0.002);
+  for (const side of [-1, 1]) {
+    box(g, 0.002, 0.003, 0.26, amber, side * 0.036, -0.011, -0.08);
+    box(g, 0.003, 0.002, 0.16, amber, side * 0.033, 0.081, -0.11);
+    for (let i = 0; i < 3; i++) {
+      box(g, 0.002, 0.021, 0.007, amber, side * 0.036, -0.023, 0.028 - i * 0.013, -0.42);
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    box(g, 0.052, 0.002, 0.006, P.dark, 0, 0.081, -0.10 - i * 0.012);
+  }             // top accent
   box(g, 0.002, 0.02, 0.045, P.dark, 0.036, 0.04, -0.07);            // ejection port
-  roundedBox(g, 0.078, 0.062, 0.16, P.poly, 0, 0.03, -0.31, 0.008);// barrel shroud
+  roundedBox(g, 0.078, 0.062, 0.16, graphite, 0, 0.03, -0.31, 0.008);// barrel shroud
   for (let i = 0; i < 3; i++) for (const sd of [-1, 1]) box(g, 0.004, 0.026, 0.022, P.dark, sd * 0.04, 0.03, -0.26 - i * 0.042);
   cylZ(g, 0.012, 0.08, P.metal, 0, 0.034, -0.43);
   cylZ(g, 0.019, 0.05, P.dark, 0, 0.034, -0.48, 8);                  // compensator
   for (const sd of [-1, 1]) box(g, 0.006, 0.008, 0.026, P.grey, sd * 0.019, 0.034, -0.48);
-  box(g, 0.036, 0.012, 0.05, P.poly, 0, 0.082, -0.06);               // sight base
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0045, 6, 16), P.poly); ring.position.set(0, 0.108, -0.06); g.add(ring);
-  box(g, 0.034, 0.03, 0.0015, P.lens, 0, 0.108, -0.058);
+  box(g, 0.036, 0.012, 0.05, graphite, 0, 0.082, -0.06);               // sight base
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0045, 12, 48), graphite); ring.position.set(0, 0.108, -0.06); g.add(ring);
+  const trim = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0009, 8, 48), amber);
+  trim.position.set(0, 0.108, -0.0558);
+  g.add(trim);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.016, 48), P.lens);
+  lens.position.set(0, 0.108, -0.06);
+  g.add(lens);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 6, 6), P.dot); dot.position.set(0, 0.108, -0.059); g.add(dot);
   const mag = new THREE.Group(); g.add(mag);
-  box(mag, 0.034, 0.15, 0.048, P.poly, 0, -0.1, -0.13, 0.06);
-  box(mag, 0.037, 0.012, 0.052, P.accent, 0, -0.176, -0.125, 0.06);
-  box(g, 0.05, 0.03, 0.062, P.poly, 0, -0.04, -0.13);               // mag well
-  box(g, 0.042, 0.1, 0.048, P.poly, 0, -0.08, 0.025, -0.25);         // grip
+  box(mag, 0.034, 0.15, 0.048, graphite, 0, -0.1, -0.13, 0.06);
+  box(mag, 0.037, 0.012, 0.052, amber, 0, -0.176, -0.125, 0.06);
+  box(g, 0.05, 0.03, 0.062, graphite, 0, -0.04, -0.13);               // mag well
+  box(g, 0.042, 0.1, 0.048, graphite, 0, -0.08, 0.025, -0.25);         // grip
   box(g, 0.008, 0.006, 0.06, P.metal, 0, -0.05, -0.04);             // guard
   box(g, 0.006, 0.022, 0.008, P.metal, 0, -0.04, -0.035, -0.2);
-  box(g, 0.032, 0.075, 0.034, P.poly, 0, -0.035, -0.31);            // vertical foregrip
+  box(g, 0.032, 0.075, 0.034, graphite, 0, -0.035, -0.31);            // vertical foregrip
   box(g, 0.038, 0.012, 0.12, P.rubber, 0, -0.075, -0.31);           // textured foregrip base
   for (let i = 0; i < 4; i++) box(g, 0.04, 0.003, 0.01, P.dark, 0, -0.06 + i * 0.012, -0.34);
   for (const sd of [-1, 1]) box(g, 0.008, 0.008, 0.2, P.metal, sd * 0.021, 0.022, 0.14);  // wire stock
-  box(g, 0.052, 0.072, 0.016, P.poly, 0, 0.012, 0.245);
-  box(g, 0.054, 0.014, 0.018, P.accent, 0, 0.05, 0.245);
+  paintHornet(roundedBox(g, 0.052, 0.072, 0.016, hornetFinish(), 0, 0.012, 0.245, 0.003));
+  box(g, 0.054, 0.014, 0.018, amber, 0, 0.05, 0.245);
   const charge = box(g, 0.022, 0.014, 0.024, P.grey, -0.044, 0.058, -0.22);   // side charging handle
   charge.userData.keep = true;
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.034, -0.51); g.add(muzzle);

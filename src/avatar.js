@@ -1,5 +1,6 @@
 // Original blocky "hop-bot" character with a procedural, direction-aware animation rig.
 import * as THREE from 'three';
+import { hornetFinish, paintHornet } from './hornet.js';
 import { mergeByMaterial, bakeVertexColors } from './merge.js';
 import { getCharacter } from './characters.js';
 import { bindCharacterModel, hasCharacterModel } from './character-models.js';
@@ -182,8 +183,8 @@ export class Avatar {
     box(this.sniper, 0.06, 0.06, 0.26, plate, 0, 0.09, -0.16);
     box(this.sniper, 0.05, 0.14, 0.08, dark, 0, -0.11, -0.08);
     this.smg = group(this.gunPivot);
-    box(this.smg, 0.07, 0.1, 0.4, dark, 0, 0, -0.18);
-    box(this.smg, 0.075, 0.03, 0.16, plate, 0, 0.055, -0.18);
+    paintHornet(box(this.smg, 0.07, 0.1, 0.4, hornetFinish(), 0, 0, -0.18));
+    box(this.smg, 0.075, 0.03, 0.16, mat('#ffae19'), 0, 0.055, -0.18);
     box(this.smg, 0.04, 0.16, 0.05, dark, 0, -0.12, -0.2);
     box(this.smg, 0.03, 0.03, 0.1, dark, 0, 0.01, -0.43);
     this.shotgun = group(this.gunPivot);
@@ -204,7 +205,7 @@ export class Avatar {
     this.root.add(this.tag);
 
     // collapse ~45 boxes into one mesh per animated part (big draw-call saving)
-    bakeVertexColors(this.root, VC_MAT, o => o.material.emissiveIntensity > 0 || o.material.metalness > 0.5);
+    bakeVertexColors(this.root, VC_MAT, o => o.material === hornetFinish() || o.material.emissiveIntensity > 0 || o.material.metalness > 0.5);
     mergeByMaterial(this.root);
     const shadowParts = new Set([this.hips, this.torso, this.head, ...this.legs.flatMap(l => [l.th, l.kn])]);
     this.root.traverse(o => { if (o.isMesh) o.castShadow = shadowParts.has(o.parent) && o.material === VC_MAT; });

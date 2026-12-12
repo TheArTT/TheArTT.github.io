@@ -1,5 +1,6 @@
 // Original blocky "hop-bot" character with a procedural, direction-aware animation rig.
 import * as THREE from 'three';
+import { vx9Body, vx9Inset } from './vx9.js';
 import { hornetShell } from './hornet.js';
 import { mergeByMaterial, bakeVertexColors } from './merge.js';
 import { getCharacter } from './characters.js';
@@ -7,7 +8,7 @@ import { bindCharacterModel, hasCharacterModel } from './character-models.js';
 
 const VC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 });
 
-let remoteHornet;
+let remoteHornet, remoteVx9;
 const shared = {};
 function mat(color, emissive, extra = {}) {
   const k = color + (emissive || '') + JSON.stringify(extra);
@@ -162,10 +163,10 @@ export class Avatar {
     // weapon pivot at chest
     this.gunPivot = group(this.torso, 0.05, 0.3, -0.18);
     this.rifle = group(this.gunPivot);
-    box(this.rifle, 0.07, 0.11, 0.62, dark, 0, 0, -0.22);
-    box(this.rifle, 0.075, 0.03, 0.3, plate, 0, -0.02, -0.38);
-    box(this.rifle, 0.05, 0.14, 0.08, dark, 0, -0.11, -0.12);
-    box(this.rifle, 0.05, 0.05, 0.06, dark, 0, 0.08, -0.1);
+    this.rifle.position.set(0, -0.032, -0.02);
+    box(this.rifle, 0.042, 0.109, 0.046, dark, 0, -0.09, 0.06);
+    box(this.rifle, 0.032, 0.03, 0.49, dark, 0, 0.079, -0.19);
+    box(this.rifle, 0.033, 0.033, 0.2, dark, 0, 0.032, -0.62);
     this.bazooka = group(this.gunPivot);
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.085, 0.78, 8), plate);
     tube.rotation.x = -Math.PI / 2;
@@ -212,6 +213,17 @@ export class Avatar {
     // collapse ~45 boxes into one mesh per animated part (big draw-call saving)
     bakeVertexColors(this.root, VC_MAT, o => o.material.emissiveIntensity > 0 || o.material.metalness > 0.5);
     mergeByMaterial(this.root);
+    if (!remoteVx9) {
+      remoteVx9 = new THREE.Group();
+      const colors = { metal: joint, poly: mat('#282e37'), dark, rubber: mat('#111419'), accent: new THREE.MeshStandardMaterial() };
+      vx9Body(remoteVx9, colors);
+      vx9Inset(remoteVx9, colors);
+      mergeByMaterial(remoteVx9);
+      remoteVx9.children.find(mesh => mesh.material === colors.accent).name = 'accent';
+    }
+    this.rifleShell = remoteVx9.clone();
+    this.rifleShell.getObjectByName('accent').material = plate;
+    this.rifle.add(this.rifleShell);
     if (!remoteHornet) {
       remoteHornet = new THREE.Group();
       hornetShell(remoteHornet, mat('#262e3b'), dark, mat('#ffae19'));
@@ -376,6 +388,7 @@ export class Avatar {
     scene.remove(this.root);
     this.tag.material.map.dispose(); this.tag.material.dispose();
     this.skeleton?.dispose();
+    this.rifle.remove(this.rifleShell);
     this.smg.remove(this.shell); // Shared geometry belongs to the cached model.
     this.root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.geometry.dispose(); });
   }

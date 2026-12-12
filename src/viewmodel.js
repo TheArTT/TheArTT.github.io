@@ -1,5 +1,6 @@
 // First-person weapons (original procedural designs) with spring-based animation.
 import * as THREE from 'three';
+import { vx9Body, vx9Inset } from './vx9.js';
 import { hornetShell } from './hornet.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeByMaterial } from './merge.js';
@@ -61,14 +62,6 @@ function palette(accent) {
   };
 }
 
-function pin(parent, x, y, z, P) {
-  const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.003, 8), P.grey);
-  screw.rotation.x = Math.PI / 2;
-  screw.position.set(x, y, z);
-  parent.add(screw);
-  box(parent, 0.004, 0.001, 0.001, P.dark, x, y, z - 0.002);
-}
-
 function arm(parent, P, hand, elbow) {
   const g = new THREE.Group();
   const a = new THREE.Vector3(...hand), b = new THREE.Vector3(...elbow);
@@ -85,12 +78,30 @@ function arm(parent, P, hand, elbow) {
 // ------------------------------------------------------------------ rifle
 function buildRifle(P) {
   const g = new THREE.Group();
-  roundedBox(g, 0.074, 0.068, 0.34, P.metal, 0, 0.034, -0.06, 0.008);// upper receiver
-  roundedBox(g, 0.068, 0.05, 0.25, P.poly, 0, -0.022, -0.03, 0.006);// lower receiver
-  box(g, 0.002, 0.022, 0.05, P.dark, 0.038, 0.04, -0.04);            // ejection port
-  roundedBox(g, 0.082, 0.074, 0.29, P.poly, 0, 0.03, -0.375, 0.01);// handguard
-  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) box(g, 0.004, 0.018, 0.035, P.dark, s * 0.041, 0.03, -0.29 - i * 0.055);
-  box(g, 0.084, 0.012, 0.2, P.accent, 0, -0.002, -0.38);             // accent band
+  vx9Body(g, P);
+  // Layer the surfaces nearest the camera.
+  roundedBox(g, 0.079, 0.072, 0.018, P.poly, 0, 0.032, 0.102, 0.004);
+  roundedBox(g, 0.066, 0.062, 0.006, P.metal, 0, 0.032, 0.111, 0.0015);
+  roundedBox(g, 0.043, 0.004, 0.107, P.dark, 0, 0.067, 0.253, 0.001);
+  for (let i = 0; i < 10; i++) {
+    for (const sign of [-1, 1]) {
+      box(g, 0.018, 0.002, 0.004, P.poly, sign * 0.009, 0.07, 0.209 + i * 0.01, 0, sign * 0.28);
+    }
+  }
+  for (const sign of [-1, 1]) {
+    for (const y of [0.01, 0.054]) {
+      cylZ(g, 0.0048, 0.004, P.grey, sign * 0.029, y, 0.114, 16);
+      cylZ(g, 0.0028, 0.002, P.dark, sign * 0.029, y, 0.116, 6);
+    }
+    for (const z of [-0.213, -0.15, -0.048, 0.077]) {
+      cylZ(g, 0.005, 0.005, P.grey, sign * 0.036, 0.003, z, 12).rotation.y = Math.PI / 2;
+    }
+    box(g, 0.003, 0.005, 0.105, P.accent, sign * 0.027, 0.033, 0.169);
+    for (let i = 0; i < 5; i++) {
+      box(g, 0.004, 0.014, 0.006, P.dark, sign * 0.034, -0.019, 0.021 + i * 0.012, -0.42);
+    }
+  }
+  for (const z of [-0.525,-0.544,-0.645]) cylZ(g, 0.018, 0.011, P.poly, 0, 0.032, z, 24);
   cylZ(g, 0.013, 0.16, P.metal, 0, 0.032, -0.6);                     // barrel
   cylZ(g, 0.021, 0.065, P.dark, 0, 0.032, -0.69, 8);                 // muzzle brake
   for (const s of [-1, 1]) box(g, 0.006, 0.01, 0.03, P.grey, s * 0.02, 0.032, -0.69);
@@ -98,36 +109,21 @@ function buildRifle(P) {
   for (let i = 0; i < 18; i++) box(g, 0.034, 0.006, 0.01, P.metal, 0, 0.083, -0.43 + i * 0.027);
   // red-dot sight
   box(g, 0.042, 0.016, 0.075, P.poly, 0, 0.09, -0.05);
-  box(g, 0.008, 0.044, 0.05, P.poly, -0.024, 0.12, -0.05);
-  box(g, 0.008, 0.044, 0.05, P.poly, 0.024, 0.12, -0.05);
-  box(g, 0.056, 0.008, 0.05, P.poly, 0, 0.145, -0.05);
+  for (const side of [-1, 1]) {
+    roundedBox(g, 0.01, 0.024, 0.054, P.metal, side * 0.027, 0.103, -0.051, 0.002);
+    cylZ(g, 0.003, 0.003, P.grey, side * 0.027, 0.104, -0.023, 8);
+    box(g, 0.002, 0.012, 0.002, P.accent, side * 0.026, 0.124, -0.027);
+  }
   box(g, 0.04, 0.036, 0.002, P.lens, 0, 0.121, -0.04);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 6, 6), P.dot); dot.position.set(0, 0.121, -0.041); g.add(dot);
-  box(g, 0.056, 0.004, 0.05, P.accent, 0, 0.15, -0.05);
+  box(g, 0.039, 0.003, 0.045, P.accent, 0, 0.15, -0.05);
   // magazine (curved)
   const mag = new THREE.Group(); g.add(mag);
-  box(mag, 0.044, 0.1, 0.072, P.poly, 0, -0.09, -0.1, 0.12);
-  box(mag, 0.044, 0.08, 0.068, P.poly, 0, -0.17, -0.086, 0.32);
-  box(mag, 0.046, 0.012, 0.072, P.accent, 0, -0.21, -0.072, 0.32);
-  box(g, 0.058, 0.03, 0.085, P.poly, 0, -0.045, -0.1);                // mag well
+  vx9Inset(mag, P);
   roundedBox(g, 0.044, 0.11, 0.05, P.rubber, 0, -0.09, 0.06, 0.008);// pistol grip
   box(g, 0.008, 0.006, 0.07, P.metal, 0, -0.062, -0.01);             // trigger guard
   box(g, 0.006, 0.024, 0.008, P.metal, 0, -0.05, 0.0, -0.2);         // trigger
-  cylZ(g, 0.016, 0.11, P.metal, 0, 0.03, 0.18);                      // buffer tube
-  box(g, 0.054, 0.085, 0.13, P.poly, 0, 0.012, 0.28);                // stock
-  box(g, 0.054, 0.025, 0.12, P.rubber, 0, 0.064, 0.27);              // cheek rest
-  box(g, 0.058, 0.024, 0.04, P.rubber, 0, -0.025, 0.37);             // recoil pad
-  for (const z of [0.19, 0.23, 0.27]) box(g, 0.004, 0.025, 0.008, P.metal, 0.03, 0.012, z); // stock adjustment slots
-  box(g, 0.058, 0.096, 0.022, P.accent, 0, 0.01, 0.35);              // butt pad
-  box(g, 0.03, 0.07, 0.035, P.poly, 0, -0.035, -0.4);                // foregrip
-  // Two-point sling loops and visible receiver pins add small hardware details.
-  for (const [x, z] of [[-0.045, 0.14], [0.045, -0.32]]) {
-    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0025, 5, 10), P.grey);
-    loop.position.set(x, -0.005, z);
-    loop.rotation.y = Math.PI / 2;
-    g.add(loop);
-  }
-  for (const z of [0.02, -0.14]) pin(g, 0.04, 0.01, z, P);
+  roundedBox(g, 0.036, 0.07, 0.042, P.poly, 0, -0.035, -0.4, 0.005);
   const charge = box(g, 0.034, 0.012, 0.022, P.grey, 0, 0.07, 0.1);  // charging handle
   charge.userData.keep = true;
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.032, -0.73); g.add(muzzle);

@@ -75,6 +75,8 @@ The relay prints the `wss://` address to enter in **Online room → Server addre
 
 The certificates last seven days. The relay removes the temporary files on normal shutdown, and a restart creates a new CA that test clients need to trust. Remove the temporary CA from client trust stores when testing is done.
 
+If the game reports a closed connection, open the printed browser-check URL on the device running the game. It should show “Hoptown room relay is reachable.” A certificate error means you should check that the browser trusts the current CA and that the URL matches the certificate's hostname or IP. For a timeout or refused connection, verify that the IP belongs to the relay machine and that TCP port 8765 is reachable from that device. The example `192.168.1.50` is a private LAN address. If the check succeeds and the game still fails, make sure `--origin` matches the game site's exact origin, including its scheme and any non-default port.
+
 #### TLS with a public certificate
 
 For players joining without importing a certificate, use a publicly trusted certificate. Run the server behind a reverse proxy that supports WebSocket upgrades and forwards the query string, or run it directly with a certificate.

@@ -76,7 +76,11 @@ export class ServerNet extends Emitter {
       }, 8000);
       this.socket.onclose = event => {
         clearTimeout(timeout);
-        this.error = event.reason || 'Connection to the room server closed.';
+        const closed = 'Connection to the room server closed.';
+        const handshakeFailed = url.protocol === 'wss:'
+          ? 'Could not connect to the room server. Check the IP, port, browser certificate trust, and allowed website origin.'
+          : 'Could not connect to the room server. Check the address, port, and allowed website origin.';
+        this.error = event.reason || (!this.selfId && event.code === 1006 ? handshakeFailed : closed);
         reject(new Error(this.error));
         for (const id of this.peers) {
           this.peers.delete(id);

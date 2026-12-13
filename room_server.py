@@ -2,6 +2,7 @@
 """Relay Hoptown room messages over WebSockets."""
 import argparse
 import asyncio
+from http import HTTPStatus
 import ipaddress
 import json
 from pathlib import Path
@@ -140,6 +141,12 @@ def temporary_certificate(directory, san):
     return cert, key, ca
 
 
+def health_check(connection, request):
+    if request.path == "/healthz" and not request.headers.get_all("Upgrade"):
+        return connection.respond(HTTPStatus.OK, "Hoptown room relay is reachable.\n")
+    return None
+
+
 async def run(args, trust_ca=None):
     tls = None
     if args.cert:
@@ -148,6 +155,7 @@ async def run(args, trust_ca=None):
     relay = RoomServer(args.room_size, args.max_clients)
     async with serve(
         relay.handle, args.host, args.port, ssl=tls, origins=args.origin,
+        process_request=health_check,
         max_size=MAX_MESSAGE, max_queue=8, compression=None,
         open_timeout=10, ping_interval=20, ping_timeout=15, close_timeout=3,
     ):
@@ -155,6 +163,7 @@ async def run(args, trust_ca=None):
         print(f"Hoptown room relay listening on {scheme}://{args.host}:{args.port}", flush=True)
         if trust_ca:
             print(f"Game server address: wss://{args.temporary_cert[1]}:{args.port}", flush=True)
+            print(f"Browser check: https://{args.temporary_cert[1]}:{args.port}/healthz", flush=True)
             print(f"Client trust certificate: {trust_ca}", flush=True)
         await asyncio.Future()
 

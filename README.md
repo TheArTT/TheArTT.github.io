@@ -62,7 +62,22 @@ python3 room_server.py --host 127.0.0.1 --port 8765
 
 For local play, serve the game over HTTP (for example with `npm run serve`) and enter `ws://127.0.0.1:8765` in **Online room → Server address**. Create a room and share its invite link. The invite fills in both the room code and server address.
 
-For the GitHub Pages site, browsers require a trusted TLS endpoint. Run the server behind a reverse proxy that supports WebSocket upgrades and forwards the query string, or run it directly with a certificate:
+#### Temporary TLS for testing
+
+Install OpenSSL on the relay machine and replace `192.168.1.50` with the IP address or hostname players will use.
+
+```sh
+python3 room_server.py --host 0.0.0.0 --port 8765 \
+  --temporary-cert 192.168.1.50 --origin https://theartt.github.io
+```
+
+The relay prints the `wss://` address to enter in **Online room → Server address**. It also prints the path to `trust-ca.pem`. Import that public certificate into the trust store used by each test browser before joining. Keep the private key on the server. Use the same hostname or IP in the command and in the game. `0.0.0.0` is the listen address.
+
+The certificates last seven days. The relay removes the temporary files on normal shutdown, and a restart creates a new CA that test clients need to trust. Remove the temporary CA from client trust stores when testing is done.
+
+#### TLS with a public certificate
+
+For players joining without importing a certificate, use a publicly trusted certificate. Run the server behind a reverse proxy that supports WebSocket upgrades and forwards the query string, or run it directly with a certificate.
 
 ```sh
 python3 room_server.py --port 8765 \

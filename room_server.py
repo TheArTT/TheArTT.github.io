@@ -2,10 +2,14 @@
 """Relay Hoptown room messages over WebSockets."""
 import argparse
 import asyncio
+import ipaddress
 import json
+from pathlib import Path
 import re
 import secrets
 import ssl
+import subprocess
+from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs, urlsplit
 
 from websockets.asyncio.server import broadcast, serve
@@ -91,7 +95,52 @@ class RoomServer:
                 del self.rooms[code]
 
 
-async def run(args):
+def certificate_name(value):
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        label = r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
+        if len(value) > 253 or not all(re.fullmatch(label, part) for part in value.split(".")):
+            raise argparse.ArgumentTypeError("Use the server hostname or IP address without a scheme, port or path")
+        return f"DNS:{value}", value
+    if address.is_unspecified or getattr(address, "scope_id", None):
+        raise argparse.ArgumentTypeError("Use the server address players will connect to, without a zone ID")
+    return f"IP:{address}", f"[{address}]" if address.version == 6 else str(address)
+
+
+def temporary_certificate(directory, san):
+    ca = directory / "trust-ca.pem"
+    ca_key = directory / "ca-key.pem"
+    key = directory / "server-key.pem"
+    csr = directory / "server.csr"
+    cert = directory / "server.pem"
+    extensions = directory / "server.ext"
+    extensions.write_text(
+        f"subjectAltName={san}\nbasicConstraints=critical,CA:FALSE\n"
+        "keyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n",
+        encoding="ascii",
+    )
+    subprocess.run([
+        "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "7",
+        "-subj", "/CN=Hoptown Temporary Relay CA",
+        "-addext", "basicConstraints=critical,CA:TRUE,pathlen:0",
+        "-addext", "keyUsage=critical,keyCertSign,cRLSign",
+        "-keyout", ca_key, "-out", ca,
+    ], check=True, capture_output=True)
+    subprocess.run([
+        "openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
+        "-subj", "/CN=Hoptown Room Relay", "-keyout", key, "-out", csr,
+    ], check=True, capture_output=True)
+    subprocess.run([
+        "openssl", "x509", "-req", "-in", csr, "-CA", ca, "-CAkey", ca_key,
+        "-set_serial", f"0x{secrets.token_hex(16)}", "-days", "7",
+        "-extfile", extensions, "-out", cert,
+    ], check=True, capture_output=True)
+    ca_key.unlink()
+    return cert, key, ca
+
+
+async def run(args, trust_ca=None):
     tls = None
     if args.cert:
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -104,6 +153,9 @@ async def run(args):
     ):
         scheme = "wss" if tls else "ws"
         print(f"Hoptown room relay listening on {scheme}://{args.host}:{args.port}", flush=True)
+        if trust_ca:
+            print(f"Game server address: wss://{args.temporary_cert[1]}:{args.port}", flush=True)
+            print(f"Client trust certificate: {trust_ca}", flush=True)
         await asyncio.Future()
 
 
@@ -116,13 +168,28 @@ def main():
     parser.add_argument("--origin", action="append", help="Allowed website origin. Repeat to allow multiple.")
     parser.add_argument("--cert", help="TLS certificate or full chain PEM")
     parser.add_argument("--key", help="TLS private key PEM")
+    parser.add_argument("--temporary-cert", type=certificate_name, metavar="HOSTNAME_OR_IP",
+                        help="Generate seven-day TLS credentials for the address players will use")
     args = parser.parse_args()
     if bool(args.cert) != bool(args.key):
         parser.error("--cert and --key must be supplied together")
+    if args.temporary_cert and args.cert:
+        parser.error("--temporary-cert cannot be combined with --cert or --key")
     if min(args.room_size, args.max_clients) < 1:
         parser.error("Client limits must be positive")
     try:
-        asyncio.run(run(args))
+        if args.temporary_cert:
+            with TemporaryDirectory(prefix="hoptown-tls-") as directory:
+                args.cert, args.key, ca = temporary_certificate(Path(directory), args.temporary_cert[0])
+                asyncio.run(run(args, ca))
+        else:
+            asyncio.run(run(args))
+    except FileNotFoundError as error:
+        if error.filename == "openssl":
+            parser.exit(1, "Install OpenSSL to use --temporary-cert.\n")
+        raise
+    except subprocess.CalledProcessError as error:
+        parser.exit(1, f"Could not generate temporary TLS credentials: {error.stderr.decode(errors='replace')}\n")
     except KeyboardInterrupt:
         pass
 

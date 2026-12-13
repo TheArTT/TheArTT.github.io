@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { reloadMotion } from './reload-motion.js';
 import { vx9Body, vx9Inset } from './vx9.js';
 import { longboltBody } from './longbolt.js';
+import { avatarSidearm } from './sidearms.js';
 import { hornetShell } from './hornet.js';
 import { mergeByMaterial, bakeVertexColors } from './merge.js';
 import { getCharacter } from './characters.js';
@@ -179,8 +180,6 @@ export class Avatar {
     box(this.bazooka, 0.24, 0.023, 0.1, mat('#ff9d35'), 0, 0.103, -0.65);
     box(this.bazooka, 0.065, 0.17, 0.1, dark, 0, -0.11, -0.15);
     this.pistol = group(this.gunPivot);
-    box(this.pistol, 0.05, 0.08, 0.24, dark, 0, 0, -0.26);
-    box(this.pistol, 0.052, 0.02, 0.18, plate, 0, 0.045, -0.26);
     this.sniper = group(this.gunPivot, 0, -0.03, -0.02);
     box(this.sniper, 0.05, 0.09, 0.09, dark, 0, -0.065, -0.07);
     box(this.sniper, 0.052, 0.012, 0.092, plate, 0, -0.11, -0.07);
@@ -200,8 +199,6 @@ export class Avatar {
     box(this.shotgun, 0.06, 0.05, 0.18, plate, 0, -0.035, -0.42);
     box(this.shotgun, 0.05, 0.14, 0.07, dark, 0, -0.1, -0.02);
     this.hcannon = group(this.gunPivot);
-    box(this.hcannon, 0.06, 0.1, 0.3, dark, 0, 0, -0.28);
-    box(this.hcannon, 0.064, 0.03, 0.22, plate, 0, 0.055, -0.28);
     this.knife = group(this.gunPivot);
     box(this.knife, 0.025, 0.04, 0.12, dark, 0.12, -0.05, -0.18);
     box(this.knife, 0.012, 0.05, 0.22, mat('#c9d1db', null, { metalness: 0.9, roughness: 0.2 }), 0.12, -0.04, -0.34);
@@ -214,6 +211,8 @@ export class Avatar {
     // collapse ~45 boxes into one mesh per animated part (big draw-call saving)
     bakeVertexColors(this.root, VC_MAT, o => o.material.emissiveIntensity > 0 || o.material.metalness > 0.5);
     mergeByMaterial(this.root);
+    this.pistol.add(avatarSidearm(false));
+    this.hcannon.add(avatarSidearm(true));
     if (!remoteVx9) {
       const colors = { metal: joint, poly: mat('#282e37'), dark, rubber: mat('#111419'), grey: mat('#7d8696'), accent: new THREE.MeshStandardMaterial() };
       remoteVx9 = new THREE.Group();
@@ -335,6 +334,9 @@ export class Avatar {
     // ---- weapon + arms follow aim pitch
     if (st.weapon !== this.weapon) {
       this.weapon = st.weapon;
+      if (st.weapon === 'hcannon') this.muzzle.position.set(0, .028, -.435);
+      else if (st.weapon === 'pistol') this.muzzle.position.set(0, .023, -.385);
+      else this.muzzle.position.set(0, .02, -.56);
       this.draw = 1;
       this.reloadPose = 0;
       if (this.kick === 1) this.draw = 0;
@@ -417,6 +419,7 @@ export class Avatar {
     scene.remove(this.root);
     this.tag.material.map.dispose(); this.tag.material.dispose();
     this.skeleton?.dispose();
+    this.pistol.clear(); this.hcannon.clear();
     this.sniper.remove(this.longboltShell);
     this.rifle.remove(this.rifleShell);
     this.smg.remove(this.shell); // Shared geometry belongs to the cached model.

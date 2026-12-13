@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { reloadMotion } from './reload-motion.js';
 import { vx9Body, vx9Inset, vx9Badge } from './vx9.js';
 import { longboltBody, longboltGlass } from './longbolt.js';
+import { sidearm } from './sidearms.js';
 import { hornetShell } from './hornet.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeByMaterial } from './merge.js';
@@ -236,42 +237,30 @@ function buildSniper(P) {
   };
 }
 
-// ------------------------------------------------------------------ pistol
-function buildPistol(P) {
+// ------------------------------------------------------------------ sidearms
+function buildSidearm(P, heavy) {
   const g = new THREE.Group();
-  const slide = new THREE.Group(); g.add(slide);
-  roundedBox(slide, 0.042, 0.045, 0.215, P.metal, 0, 0.035, -0.06, 0.006);
-  box(slide, 0.044, 0.004, 0.15, P.accent, 0, 0.059, -0.07);
-  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) box(slide, 0.003, 0.03, 0.006, P.dark, s * 0.022, 0.035, 0.02 + i * 0.011 - 0.03);
-  box(slide, 0.002, 0.018, 0.04, P.dark, 0.022, 0.04, -0.05);         // ejection port
-  box(slide, 0.006, 0.012, 0.008, P.dark, 0, 0.063, -0.155);           // front sight
-  const fdot = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 6, 6), P.dot); fdot.position.set(0, 0.066, -0.151); slide.add(fdot);
-  box(slide, 0.008, 0.012, 0.008, P.dark, -0.011, 0.063, 0.035);       // rear sight
-  box(slide, 0.008, 0.012, 0.008, P.dark, 0.011, 0.063, 0.035);
-  cylZ(g, 0.009, 0.02, P.dark, 0, 0.035, -0.17, 10);                   // barrel crown
-  roundedBox(g, 0.04, 0.03, 0.19, P.poly, 0, 0.0, -0.055, 0.006);// frame
-  box(g, 0.036, 0.012, 0.075, P.metal, 0, -0.018, -0.12);              // accessory rail
-  for (let i = 0; i < 4; i++) box(g, 0.038, 0.003, 0.006, P.dark, 0, -0.01, -0.145 + i * 0.017);
-  box(g, 0.052, 0.012, 0.07, P.rubber, 0, -0.14, 0.036, -0.24);        // flared magazine base
-  box(g, 0.04, 0.125, 0.055, P.poly, 0, -0.072, 0.03, -0.24);         // grip
-  for (let i = 0; i < 4; i++) box(g, 0.042, 0.006, 0.04, P.dark, 0, -0.04 - i * 0.022, 0.03 + i * 0.005, -0.24);
-  const mag = new THREE.Group(); g.add(mag);
-  box(mag, 0.03, 0.11, 0.04, P.metal, 0, -0.07, 0.03, -0.24);
-  box(mag, 0.044, 0.014, 0.058, P.accent, 0, -0.135, 0.046, -0.24);
-  box(g, 0.008, 0.006, 0.055, P.poly, 0, -0.03, -0.02);                // trigger guard
-  box(g, 0.006, 0.022, 0.008, P.metal, 0, -0.02, -0.01, -0.2);
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.035, -0.19); g.add(muzzle);
-  const eject = new THREE.Object3D(); eject.position.set(0.025, 0.045, -0.05); g.add(eject);
-  const right = new THREE.Group(); g.add(right);
-  box(right, 0.06, 0.08, 0.07, P.glove, 0.006, -0.075, 0.04, -0.24);
-  arm(right, P, [0.01, -0.12, 0.07], [0.06, -0.22, 0.38]);
-  const left = new THREE.Group(); g.add(left);
-  box(left, 0.05, 0.075, 0.065, P.glove, -0.03, -0.08, 0.035, -0.24, 0, 0.15);
-  arm(left, P, [-0.035, -0.12, 0.06], [-0.15, -0.23, 0.3]);
-  return {
-    g, muzzle, eject, mag, charge: null, slide, left,
-    hip: new THREE.Vector3(0.13, -0.12, -0.3), ads: new THREE.Vector3(0, -0.0422, -0.33), scale: 0.64,
-  };
+  const { slide, mag } = sidearm(g, heavy);
+  const muzzle = new THREE.Object3D();
+  muzzle.position.set(0, heavy ? .04 : .035, heavy ? -.24 : -.19);
+  g.add(muzzle);
+  const eject = new THREE.Object3D();
+  eject.position.set(...(heavy ? [.028, .052, -.06] : [.025, .045, -.05]));
+  g.add(eject);
+  const right = new THREE.Group(), left = new THREE.Group();
+  g.add(right, left);
+  const y = heavy ? -.08 : -.075;
+  roundedBox(right, .06, .08, .07, P.glove, .006, y, .04, .012).rotation.x = -.22;
+  arm(right, P, [.01, y - .045, .07], [.06, -.22, .38]);
+  const palm = roundedBox(left, .05, .075, .065, P.glove, -.03, y - .005, .035, .012);
+  palm.rotation.set(-.22, 0, .15);
+  for (let i = 0; i < 3; i++) {
+    roundedBox(left, .019, .017, .05, P.rubber, -.046, y - .025 + i*.019, .025, .005).rotation.x = -.22;
+  }
+  arm(left, P, [-.035, y - .045, .06], [-.15, -.23, .3]);
+  return { g, muzzle, eject, mag, charge: null, slide, left,
+    hip: new THREE.Vector3(.13, -.12, heavy ? -.31 : -.3),
+    ads: new THREE.Vector3(0, heavy ? -.0512 : -.0422, heavy ? -.34 : -.33), scale: .64 };
 }
 
 // ------------------------------------------------------------------ SMG (Hornet)
@@ -423,45 +412,6 @@ function buildShotgun(P) {
     hip: new THREE.Vector3(0.15, -0.13, -0.37), ads: new THREE.Vector3(0, -0.0512, -0.27), scale: 0.64 };
 }
 
-// ------------------------------------------------------------------ hand cannon (Hammer .50)
-function buildHcannon(P) {
-  const g = new THREE.Group();
-  const slide = new THREE.Group(); g.add(slide);
-  roundedBox(slide, 0.05, 0.058, 0.27, P.metal, 0, 0.04, -0.08, 0.007);
-  box(slide, 0.034, 0.006, 0.2, P.accent, 0, 0.071, -0.1);
-  for (let i = 0; i < 3; i++) box(slide, 0.02, 0.004, 0.014, P.dark, 0, 0.072, -0.19 + i * 0.02);   // top ports
-  for (let i = 0; i < 7; i++) for (const sd of [-1, 1]) box(slide, 0.003, 0.036, 0.006, P.dark, sd * 0.026, 0.04, 0.02 + i * 0.011 - 0.03);
-  box(slide, 0.002, 0.022, 0.05, P.dark, 0.026, 0.046, -0.06);        // ejection port
-  box(slide, 0.008, 0.016, 0.01, P.dark, 0, 0.076, -0.2);              // front sight
-  const fdot = new THREE.Mesh(new THREE.SphereGeometry(0.0025, 6, 6), P.dot); fdot.position.set(0, 0.08, -0.196); slide.add(fdot);
-  box(slide, 0.009, 0.016, 0.01, P.dark, -0.013, 0.076, 0.045); box(slide, 0.009, 0.016, 0.01, P.dark, 0.013, 0.076, 0.045);
-  cylZ(g, 0.012, 0.02, P.dark, 0, 0.04, -0.222, 10);
-  roundedBox(g, 0.048, 0.036, 0.25, P.poly, 0, -0.002, -0.08, 0.007);// frame
-  box(g, 0.044, 0.01, 0.08, P.dark, 0, -0.024, -0.16);                // rail
-  for (let i = 0; i < 5; i++) box(g, 0.046, 0.004, 0.008, P.metal, 0, -0.016, -0.19 + i * 0.016);
-  box(g, 0.034, 0.022, 0.055, P.poly, 0, 0.055, -0.055);             // compact optic housing
-  box(g, 0.026, 0.012, 0.008, P.lens, 0, 0.058, -0.085);
-  box(g, 0.014, 0.008, 0.012, P.dot, 0, 0.066, -0.086);
-  box(g, 0.052, 0.14, 0.064, P.poly, 0, -0.082, 0.03, -0.22);         // grip
-  for (let i = 0; i < 5; i++) box(g, 0.054, 0.006, 0.048, P.dark, 0, -0.04 - i * 0.022, 0.03 + i * 0.005, -0.22);
-  box(g, 0.014, 0.024, 0.014, P.grey, 0, 0.05, 0.068, 0.4);          // hammer
-  const mag = new THREE.Group(); g.add(mag);
-  box(mag, 0.038, 0.12, 0.046, P.metal, 0, -0.078, 0.03, -0.22);
-  box(mag, 0.056, 0.016, 0.068, P.accent, 0, -0.15, 0.048, -0.22);
-  box(g, 0.01, 0.006, 0.06, P.poly, 0, -0.034, -0.02);
-  box(g, 0.006, 0.022, 0.008, P.metal, 0, -0.024, -0.012, -0.2);
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.04, -0.24); g.add(muzzle);
-  const eject = new THREE.Object3D(); eject.position.set(0.028, 0.052, -0.06); g.add(eject);
-  const right = new THREE.Group(); g.add(right);
-  box(right, 0.064, 0.085, 0.074, P.glove, 0.006, -0.08, 0.04, -0.22);
-  arm(right, P, [0.01, -0.125, 0.07], [0.06, -0.22, 0.38]);
-  const left = new THREE.Group(); g.add(left);
-  box(left, 0.054, 0.08, 0.068, P.glove, -0.034, -0.085, 0.035, -0.22, 0, 0.15);
-  arm(left, P, [-0.04, -0.125, 0.06], [-0.15, -0.23, 0.3]);
-  return { g, muzzle, eject, mag, charge: null, slide, left,
-    hip: new THREE.Vector3(0.13, -0.12, -0.31), ads: new THREE.Vector3(0, -0.0512, -0.34), scale: 0.64 };
-}
-
 // ------------------------------------------------------------------ knife
 function buildKnife(P) {
   const g = new THREE.Group();
@@ -573,7 +523,7 @@ export class ViewModel {
     const P = palette(accent);
     this.accent = accent;
     this.holder = new THREE.Group(); this.scene.add(this.holder);
-    this.models = { rifle: buildRifle(P), sniper: buildSniper(P), pistol: buildPistol(P), knife: buildKnife(P), smg: buildSmg(P), shotgun: buildShotgun(P), hcannon: buildHcannon(P), bazooka: buildBazooka(P) };
+    this.models = { rifle: buildRifle(P), sniper: buildSniper(P), pistol: buildSidearm(P, false), knife: buildKnife(P), smg: buildSmg(P), shotgun: buildShotgun(P), hcannon: buildSidearm(P, true), bazooka: buildBazooka(P) };
     for (const k in this.models) {
       const m = this.models[k];
       m.sleeves = [];

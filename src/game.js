@@ -8,7 +8,7 @@ import { MODES, TEAMS, FLAG, other, resolveRules } from './modes.js';
 import { Minimap } from './minimap.js';
 import { makeMoveState, emptyInput, stepMovement, fallDamage, findFreeSpot } from './movement.js';
 import { Avatar } from './avatar.js';
-import { getCharacter } from './characters.js';
+import { CHARACTERS, getCharacter } from './characters.js';
 import { ViewModel } from './viewmodel.js';
 import { Effects } from './effects.js';
 import { Hud } from './hud.js';
@@ -20,7 +20,7 @@ import { loadoutHtml, LOADOUT_KEYS } from './panels.js';
 // sheet materials bullets go through (with reduced damage)
 const PENETRABLE = new Set(['plywood', 'drywall', 'bglass']);
 
-const BOT_CHARACTERS = ['scout', 'soldier', 'hopper', 'rivet', 'glitch', 'moss', 'terrorist'];
+const BOT_CHARACTERS = CHARACTERS.map(({ id }) => id);
 
 const now = () => performance.now() / 1000;
 const r2 = (v) => Math.round(v * 100) / 100;

@@ -4,19 +4,22 @@ import { Scene, Vector3 } from 'three';
 import { Avatar } from '../src/avatar.js';
 import { loadCharacterModels } from '../src/character-models.js';
 import { GUNS } from '../src/config.js';
-import { CHARACTERS } from '../src/characters.js';
+import { CHARACTERS, getCharacter } from '../src/characters.js';
 
 // Use the shipped GLBs and stub only browser I/O and name tag drawing.
 globalThis.document = {
   baseURI: new URL('../', import.meta.url).href,
   createElement: () => ({ getContext: () => ({
     measureText: () => ({ width: 50 }),
-    beginPath() {}, rect() {}, fill() {}, fillRect() {}, fillText() {},
+    transform() {}, beginPath() {}, rect() {}, fill() {}, fillRect() {}, fillText() {},
   }) }),
 };
 globalThis.ProgressEvent = class {};
 globalThis.fetch = async request => new Response(await readFile(new URL(request.url)));
 await loadCharacterModels();
+
+assert.deepEqual(CHARACTERS.map(({ id }) => id), ['scout', 'terrorist']);
+assert.equal(getCharacter('soldier').id, 'scout');
 
 const scene = new Scene();
 const idle = { pos: [1, 0, 2], yaw: 0, pitch: 0, vel: [0, 0, 0], alive: true, weapon: 'rifle' };
@@ -28,7 +31,7 @@ for (const { id } of CHARACTERS) {
     avatar.root.updateMatrixWorld(true);
   }
   pose({});
-  if (['scout', 'soldier'].includes(id)) {
+  if (id === 'scout') {
     const samples = new Map();
     avatar.root.traverse(mesh => {
       if (!mesh.isSkinnedMesh) return;

@@ -4,7 +4,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MODEL_FILES = {
   scout: 'Scout-HD.glb',
-  soldier: 'SoldierHD.glb',
 };
 const TARGET_HEIGHT = 1.9;
 

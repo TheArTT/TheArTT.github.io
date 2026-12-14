@@ -47,6 +47,11 @@ export class PlantMode {
   get def() { return other(this.atk); }
   get half() { return Math.max(1, this.g.rules.limit - 1); }
   roleOf(p) { return p.team === this.atk ? 'attack' : 'defend'; }
+  _setAttackingTeam(team) {
+    if (this.atk === team) return;
+    this.atk = team;
+    for (const p of this.g.players.values()) this.g.refreshPlayerFaction(p);
+  }
   initPlayer(p) { if (!p.inv) { p.inv = { primary: null, secondary: 'pistol', armour: 0, nades: 0, kit: false }; p.money = PLANT.startMoney; } }
   _resetInv(p) { p.inv = { primary: null, secondary: 'pistol', armour: 0, nades: 0, kit: false }; }
   siteAt(pos, pad = 0.3) {
@@ -112,7 +117,7 @@ export class PlantMode {
 
   // ---------------------------------------------------------------- host: match + rounds
   resetMatch() {
-    this.round = 0; this.score = { A: 0, B: 0 }; this.atk = 'A'; this.loss = { A: 0, B: 0 };
+    this.round = 0; this.score = { A: 0, B: 0 }; this._setAttackingTeam('A'); this.loss = { A: 0, B: 0 };
     this.ch = { s: 'none', c: null, p: null, site: null }; this.ph = 'wait'; this.last = null; this.planted = false;
     for (const p of this.g.players.values()) { this._resetInv(p); p.money = PLANT.startMoney; }
     this.econDirty = true;
@@ -124,7 +129,7 @@ export class PlantMode {
     const g = this.g;
     this.round++;
     if (this.round === this.half + 1) {   // half time: swap sides, fresh economy
-      this.atk = other(this.atk); this.loss = { A: 0, B: 0 };
+      this._setAttackingTeam(other(this.atk)); this.loss = { A: 0, B: 0 };
       for (const p of g.players.values()) { this._resetInv(p); p.money = PLANT.startMoney; }
       this._event('swap');
     } else {
@@ -312,7 +317,7 @@ export class PlantMode {
   onNet(d) {   // client: authoritative round state from the host
     const prevPh = this.ph, prevCh = this.ch.s;
     const first = !this._got; this._got = true;
-    this.ph = d.ph; this.t = d.t; this.round = d.r; this.score = d.sc; this.atk = d.atk; this.ch = d.ch; this.targetSite = d.ts; this.last = d.last; this.planted = !!d.pl;
+    this.ph = d.ph; this.t = d.t; this.round = d.r; this.score = d.sc; this._setAttackingTeam(d.atk); this.ch = d.ch; this.targetSite = d.ts; this.last = d.last; this.planted = !!d.pl;
     this.g.match.t = d.t;
     if (first && d.ph !== 'buy') { this.joinedLate = true; for (const p of this.g.players.values()) if (this.g.simulatedHere(p)) { p.alive = false; p.respawnAt = Infinity; } }
     if (d.ev === 'round' || (d.ph === 'buy' && prevPh !== 'buy')) this._onRound();
@@ -375,7 +380,7 @@ export class PlantMode {
     if (!this.last) return;
     const { w, why } = this.last;
     const txt = { elim: 'Team eliminated', time: 'Time ran out', blown: 'The charge detonated', defused: 'The charge was defused' }[why] || '';
-    g.hud.announce(w === L.team ? 'ROUND WON' : `${TEAMS[w].name} WINS THE ROUND`, `${txt} · ${TEAMS.A.name} ${this.score.A} – ${this.score.B} ${TEAMS.B.name}`);
+    g.hud.announce(w === L.team ? 'ROUND WON' : `${TEAMS[g.teamFaction(w)].name} WINS THE ROUND`, `${txt} · ${TEAMS.A.name} ${this.score[this.atk]} – ${this.score.B} ${TEAMS.B.name}`);
     if (this.round === this.half && Math.max(this.score.A, this.score.B) < this.g.rules.limit) setTimeout(() => g.hud.announce('HALF TIME', 'Teams swap sides · money resets'), 2600);
   }
   _event(ev) { if (ev === 'swap') this.g.hud.feedText('Half time: teams swapped sides', '#ffd60a'); }

@@ -102,7 +102,12 @@ export class Game {
 
   get isHost() { return this.hostId === this.selfId; }
   get teams() { return MODES[this.mode].teams; }
-  displayColor(p) { return this.teams && p.team ? TEAMS[p.team].color : p.color; }
+  // Plant sides change at halftime, but the team IDs still own their scores.
+  teamFaction(team) { return this.plant && team ? (team === this.plant.atk ? 'A' : 'B') : team; }
+  displayColor(p) { return this.teams && p.team ? TEAMS[this.teamFaction(p.team)].color : p.color; }
+  avatarCharacter(p) {
+    return this.plant && p.team ? CHARACTERS.find(c => c.team === this.teamFaction(p.team)).id : p.character;
+  }
   isEnemy(a, b) { return a !== b && !(this.teams && a.team && a.team === b.team); }
 
   // ---------------------------------------------------------------- loadouts
@@ -159,7 +164,10 @@ export class Game {
   setCharacter(p, id) {
     const character = getCharacter(id);
     const team = this.teams ? character.team : null;
-    if (p.character === character.id && p.team === team) return;
+    if (p.character === character.id && p.team === team) {
+      this.refreshPlayerFaction(p);
+      return;
+    }
     const changedTeam = p.team && team && p.team !== team;
     p.character = character.id;
     p.team = team;
@@ -372,11 +380,15 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- players
+  refreshPlayerFaction(p) {
+    if (p.avatar && p.avatar.character !== this.avatarCharacter(p)) this._refreshAvatar(p);
+  }
+
   _refreshAvatar(p) {
     if (p.avatar) {
       const vis = p.avatar.root.visible;
       p.avatar.dispose(this.scene);
-      p.avatar = new Avatar(this.displayColor(p), p.name, p.character);
+      p.avatar = new Avatar(this.displayColor(p), p.name, this.avatarCharacter(p));
       p.avatar.root.visible = vis;
       this.scene.add(p.avatar.root);
     }
@@ -415,7 +427,7 @@ export class Game {
       avatar: null,
     };
     if (!isLocal) {
-      p.avatar = new Avatar(this.displayColor(p), name, p.character);
+      p.avatar = new Avatar(this.displayColor(p), name, this.avatarCharacter(p));
       p.avatar.root.visible = false;
       this.scene.add(p.avatar.root);
     }
@@ -1097,7 +1109,7 @@ export class Game {
     if (ph === 'end') {
       if (this.teams) {
         const t = this.match.winnerTeam;
-        this.hud.announce(t ? (t === this.local.team ? 'YOUR TEAM WINS!' : `${TEAMS[t].name} WINS`) : 'DRAW', `Round ${this.match.round}`);
+        this.hud.announce(t ? (t === this.local.team ? 'YOUR TEAM WINS!' : `${TEAMS[this.teamFaction(t)].name} WINS`) : 'DRAW', `Round ${this.match.round}`);
       } else {
         const w = this.players.get(this.match.winner);
         this.hud.announce(w ? (w.isLocal ? 'YOU WIN THE ROUND!' : `${w.name} WINS`) : 'ROUND OVER', `Round ${this.match.round}`);
@@ -1822,14 +1834,14 @@ export class Game {
       rank, total: ranked.length, leaderName: top ? top.name : '', leaderKills: top ? top.kills : 0, leaderColor: top ? top.color : '#fff',
       roomCode: this.roomCode, players: [...this.players.values()].filter(p => !p.isBot).length, isHost: this.net && this.isHost,
       bots: this.botCount, difficulty: this.difficulty,
-      modeName: MODES[this.mode].name, teams: this.teams, scoreA: this.plant ? this.plant.score.A : this.teamScore.A, scoreB: this.plant ? this.plant.score.B : this.teamScore.B, myTeam: L.team, mapName: this.map.info.name,
+      modeName: MODES[this.mode].name, teams: this.teams, scoreA: this.plant ? this.plant.score[this.plant.atk] : this.teamScore.A, scoreB: this.plant ? this.plant.score[this.plant.def] : this.teamScore.B, myTeam: this.teamFaction(L.team), mapName: this.map.info.name,
     });
     if (L.alive) h.setSlots(this.ownedWeapons(L), !!(this.plant && this.plant.ch.s === 'carried' && this.plant.ch.c === L.id));
     if (this.plant) {
       const P = this.plant, alive = { A: [], B: [] };
-      for (const p of this.players.values()) if (p.team && !p.afk) alive[p.team].push(p.alive);
+      for (const p of this.players.values()) if (p.team && !p.afk) alive[this.teamFaction(p.team)].push(p.alive);
       for (const t of ['A', 'B']) alive[t].sort((a, b) => b - a);
-      h.setPlant({ ph: P.ph, t: P.t, round: P.round, score: P.score, alive, site: P.ch.site, role: L.team === P.atk ? 'ATTACK' : 'DEFEND', carrying: P.ch.s === 'carried' && P.ch.c === L.id });
+      h.setPlant({ ph: P.ph, t: P.t, round: P.round, score: { A: P.score[P.atk], B: P.score[P.def] }, alive, site: P.ch.site, role: L.team === P.atk ? 'ATTACK' : 'DEFEND', carrying: P.ch.s === 'carried' && P.ch.c === L.id });
       h.setMoney(L.streak >= 2 && L.alive ? null : (L.money ?? 0));
       const hold = P.hold;
       h.setAction(hold ? (hold.kind === 'plant' ? 'PLANTING…' : (L.inv && L.inv.kit ? 'DEFUSING · KIT' : 'DEFUSING…')) : null, hold ? hold.t / hold.need : 0, hold && hold.kind);
@@ -1857,15 +1869,16 @@ export class Game {
       let rows;
       if (this.teams) {
         rows = [];
-        for (const t of ['A', 'B']) {
-          rows.push({ header: true, label: TEAMS[t].name, color: TEAMS[t].color, score: this.teamScore[t], mine: L.team === t });
+        for (const t of this.plant ? [this.plant.atk, this.plant.def] : ['A', 'B']) {
+          const faction = TEAMS[this.teamFaction(t)];
+          rows.push({ header: true, label: faction.name, color: faction.color, score: this.plant ? this.plant.score[t] : this.teamScore[t], mine: L.team === t });
           rows.push(...ranked.filter(p => p.team === t).map(row));
         }
       } else rows = ranked.map(row);
       const wt = this.match.winnerTeam;
-      const endTitle = this.teams ? (wt ? `${TEAMS[wt].name} WINS ROUND ${this.match.round}` : 'DRAW') : (w ? `${w.name.toUpperCase()} WINS ROUND ${this.match.round}` : 'ROUND OVER');
+      const endTitle = this.teams ? (wt ? `${TEAMS[this.teamFaction(wt)].name} WINS ROUND ${this.match.round}` : 'DRAW') : (w ? `${w.name.toUpperCase()} WINS ROUND ${this.match.round}` : 'ROUND OVER');
       h.scoreboard(true, rows,
-        this.match.phase === 'end' ? endTitle : this.plant ? `ROUND ${this.plant.round} · PLANT & DEFUSE · ${TEAMS.A.name} ${this.plant.score.A} – ${this.plant.score.B} ${TEAMS.B.name}` : `ROUND ${this.match.round} · ${MODES[this.mode].name} · ${this.map.info.name} · ${this.net ? 'ONLINE ' + this.roomCode : 'OFFLINE'}`,
+        this.match.phase === 'end' ? endTitle : this.plant ? `ROUND ${this.plant.round} · PLANT & DEFUSE · ${TEAMS.A.name} ${this.plant.score[this.plant.atk]} – ${this.plant.score.B} ${TEAMS.B.name}` : `ROUND ${this.match.round} · ${MODES[this.mode].name} · ${this.map.info.name} · ${this.net ? 'ONLINE ' + this.roomCode : 'OFFLINE'}`,
         this.match.phase === 'end' ? `NEXT ROUND IN ${Math.max(0, Math.ceil(this.match.t))}S` : 'HOLD TAB');
     } else h.scoreboard(false, []);
     this.minimap.update(dt);

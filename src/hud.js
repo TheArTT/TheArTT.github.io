@@ -1,4 +1,5 @@
 // DOM heads-up display.
+import { TEAMS } from './modes.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -192,7 +193,7 @@ export class Hud {
     this._cls($('match'), 'teams', !!teams);
     if (teams) {
       const tot = killLimit || Math.max(10, scoreA, scoreB) * 1.25;
-      this._set('m-teams', 'html', `<div class="tm A${myTeam === 'A' ? ' me' : ''}"><span>EMBER</span><b>${scoreA}</b></div><div class="tlim">/${killLimit || '∞'}</div><div class="tm B${myTeam === 'B' ? ' me' : ''}"><b>${scoreB}</b><span>TIDE</span></div>`
+      this._set('m-teams', 'html', `<div class="tm A${myTeam === 'A' ? ' me' : ''}"><span title="${TEAMS.A.name}">${TEAMS.A.short}</span><b>${scoreA}</b></div><div class="tlim">/${killLimit || '∞'}</div><div class="tm B${myTeam === 'B' ? ' me' : ''}"><b>${scoreB}</b><span title="${TEAMS.B.name}">${TEAMS.B.short}</span></div>`
         + `<div class="tbar"><i class="A" style="width:${Math.min(50, scoreA / tot * 50)}%"></i><i class="B" style="width:${Math.min(50, scoreB / tot * 50)}%"></i></div>`);
     }
     this._set('timer', 'text', phase === 'end' ? '--:--' : endless ? '∞' : `${m}:${String(s).padStart(2, '0')}`);
@@ -215,7 +216,7 @@ export class Hud {
       const who = s === 'carried' ? f.names(f[t].carrier) : '';
       return `<div class="fchip ${t} ${s}${f.mine === t ? ' mine' : ''}"><i></i><b>${name}</b><span>${s === 'home' ? 'HOME' : s === 'carried' ? 'TAKEN · ' + esc(who) : 'DROPPED'}</span></div>`;
     };
-    this._set('flagbar', 'html', chip('A', 'EMBER FLAG') + chip('B', 'TIDE FLAG'));
+    this._set('flagbar', 'html', chip('A', 'T FLAG') + chip('B', 'CT FLAG'));
   }
 
   // plant & defuse bar: alive pips per team, round clock or charge state, your role
@@ -228,7 +229,7 @@ export class Hud {
     const clock = `${m}:${String(sec).padStart(2, '0')}`;
     const mid = st.ph === 'planted' ? `<div class="pb-mid planted"><big>${clock}</big><small>CHARGE · SITE ${st.site}</small></div>`
       : `<div class="pb-mid"><big>${st.ph === 'post' ? '--:--' : clock}</big><small>${st.ph === 'buy' ? 'BUY TIME' : st.ph === 'post' ? 'ROUND OVER' : 'ROUND ' + st.round}</small></div>`;
-    this._set('plantbar', 'html', `<div class="pb-team A">${pips('A')}<b>${st.score.A}</b></div>${mid}<div class="pb-team B"><b>${st.score.B}</b>${pips('B')}</div><div class="pb-role ${st.role === 'ATTACK' ? 'atk' : 'def'}">${st.role}${st.carrying ? ' · CHARGE' : ''}</div>`);
+    this._set('plantbar', 'html', `<div class="pb-team A" title="${TEAMS.A.name}">${TEAMS.A.short} ${pips('A')}<b>${st.score.A}</b></div>${mid}<div class="pb-team B" title="${TEAMS.B.name}"><b>${st.score.B}</b>${pips('B')} ${TEAMS.B.short}</div><div class="pb-role ${st.role === 'ATTACK' ? 'atk' : 'def'}">${st.role}${st.carrying ? ' · CHARGE' : ''}</div>`);
   }
   setMoney(v, sub = '') {
     const el = $('money');

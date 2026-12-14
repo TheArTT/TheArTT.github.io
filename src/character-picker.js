@@ -76,13 +76,14 @@ function preparePortraits() {
 }
 
 export function chooseCharacter(previous) {
+  const hint = 'In team modes, your character determines your team.';
   const selected = form.elements.character;
   selected.value = getCharacter(previous).id;
   const confirm = document.getElementById('character-confirm');
   const description = document.getElementById('character-description');
   confirm.disabled = !portraitsReady;
   description.textContent = portraitsReady
-    ? 'Your character is visible to other players. All characters play the same.'
+    ? hint
     : 'Loading operator models…';
   dialog.showModal();
   form.querySelector(':checked').focus();
@@ -110,7 +111,7 @@ export function chooseCharacter(previous) {
       if (!dialog.open) return;
       confirm.disabled = false;
       description.textContent = modelsLoaded
-        ? 'Your character is visible to other players. All characters play the same.'
+        ? hint
         : 'Some operator models could not load; previews use the standard characters.';
     });
   }

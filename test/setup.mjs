@@ -94,6 +94,7 @@ try {
   await desktop.waitForSelector('#menu', { hidden: true });
   assert.equal(await desktop.evaluate(() => window.__hoptown.game.rules.time), 300);
   assert.equal(await desktop.evaluate(() => window.__hoptown.game.local.character), 'scout');
+  assert.equal(await desktop.evaluate(() => window.__hoptown.game.local.team), 'B');
   await desktop.close();
   console.log('Desktop: map and mode selection, rules, loadout, settings, solo launch');
 
@@ -138,6 +139,15 @@ try {
   assert.equal(await guest.evaluate(() => window.__hoptown.game.roomCode), room);
   await guest.waitForFunction(() => [...window.__hoptown.game.players.values()].some(p => p.avatar?.character === 'terrorist'));
   await mobile.waitForFunction(() => [...window.__hoptown.game.players.values()].some(p => p.avatar?.character === 'scout'));
+  for (const page of [mobile, guest]) {
+    await page.waitForFunction(() => {
+      const game = window.__hoptown.game;
+      const humans = [...game.players.values()].filter(p => !p.isBot);
+      return game.mode === 'plant' && humans.length === 2 &&
+        humans.some(p => p.character === 'scout' && p.team === 'B') &&
+        humans.some(p => p.character === 'terrorist' && p.team === 'A');
+    });
+  }
   console.log('Mobile: layout, reduced motion, Plant map compatibility, custom room creation and invite join');
   await guest.close();
   await mobile.close();

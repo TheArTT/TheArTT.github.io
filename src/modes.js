@@ -31,8 +31,8 @@ export function fmtTime(s) { return s ? (s % 60 ? `${Math.floor(s / 60)}:${Strin
 export function fmtLimit(mode, v) { return v ? `${v} ${mode === 'ctf' ? (v === 1 ? 'CAP' : 'CAPS') : mode === 'plant' ? 'ROUNDS' : 'KILLS'}` : 'NO LIMIT'; }
 
 export const TEAMS = {
-  A: { id: 'A', name: 'EMBER', color: '#ff7a3d' },
-  B: { id: 'B', name: 'TIDE', color: '#3ec1ff' },
+  A: { id: 'A', name: 'TERRORIST', short: 'T', color: '#ff7a3d' },
+  B: { id: 'B', name: 'COUNTER-TERRORIST', short: 'CT', color: '#3ec1ff' },
 };
 export const other = (t) => (t === 'A' ? 'B' : 'A');
 

@@ -1,5 +1,6 @@
 // Original blocky "hop-bot" character with a procedural, direction-aware animation rig.
 import * as THREE from 'three';
+import { arcKnife } from './arc-knife.js';
 import { reloadMotion } from './reload-motion.js';
 import { vx9Body, vx9Inset } from './vx9.js';
 import { longboltBody } from './longbolt.js';
@@ -200,8 +201,6 @@ export class Avatar {
     box(this.shotgun, 0.05, 0.14, 0.07, dark, 0, -0.1, -0.02);
     this.hcannon = group(this.gunPivot);
     this.knife = group(this.gunPivot);
-    box(this.knife, 0.025, 0.04, 0.12, dark, 0.12, -0.05, -0.18);
-    box(this.knife, 0.012, 0.05, 0.22, mat('#c9d1db', null, { metalness: 0.9, roughness: 0.2 }), 0.12, -0.04, -0.34);
     this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0.02, -0.56); this.gunPivot.add(this.muzzle);
 
     this.tag = makeNameTag(name, color);
@@ -211,6 +210,9 @@ export class Avatar {
     // collapse ~45 boxes into one mesh per animated part (big draw-call saving)
     bakeVertexColors(this.root, VC_MAT, o => o.material.emissiveIntensity > 0 || o.material.metalness > 0.5);
     mergeByMaterial(this.root);
+    this.knife.add(arcKnife());
+    this.knife.position.set(.12, -.05, -.19);
+    this.knife.rotation.x = .08;
     this.pistol.add(avatarSidearm(false));
     this.hcannon.add(avatarSidearm(true));
     if (!remoteVx9) {
@@ -419,6 +421,7 @@ export class Avatar {
     scene.remove(this.root);
     this.tag.material.map.dispose(); this.tag.material.dispose();
     this.skeleton?.dispose();
+    this.knife.clear();
     this.pistol.clear(); this.hcannon.clear();
     this.sniper.remove(this.longboltShell);
     this.rifle.remove(this.rifleShell);

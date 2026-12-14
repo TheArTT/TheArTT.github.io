@@ -1,5 +1,6 @@
 // First-person weapons (original procedural designs) with spring-based animation.
 import * as THREE from 'three';
+import { arcKnife } from './arc-knife.js';
 import { reloadMotion } from './reload-motion.js';
 import { vx9Body, vx9Inset, vx9Badge } from './vx9.js';
 import { longboltBody, longboltGlass } from './longbolt.js';
@@ -56,7 +57,6 @@ function palette(accent) {
     cuff: M('cuff' + accent, accent, { roughness: 0.75, metalness: 0, emissive: accent, emissiveIntensity: 0.05 }),
     lens: M('lens', '#7fd4ff', { transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.2 }),
     dot: M('dot', '#ff3040', { emissive: '#ff2030', emissiveIntensity: 3 }),
-    blade: M('blade', '#dfe6ee', { roughness: 0.22, metalness: 0.85 }),
     brass: M('brass', '#d9a441', { roughness: 0.3, metalness: 0.9 }),
     shell: M('shellRed', '#c8372d', { roughness: 0.5, metalness: 0.1 }),
     wood: M('gunWood', '#7a4a2a', { roughness: 0.6, metalness: 0.05 }),
@@ -415,28 +415,24 @@ function buildShotgun(P) {
 // ------------------------------------------------------------------ knife
 function buildKnife(P) {
   const g = new THREE.Group();
-  const knife = new THREE.Group(); g.add(knife);
-  const s = new THREE.Shape();
-  s.moveTo(0, -0.014); s.lineTo(0.15, -0.012); s.quadraticCurveTo(0.185, -0.006, 0.2, 0.012);
-  s.lineTo(0.14, 0.016); s.lineTo(0.0, 0.016); s.lineTo(0, -0.014);
-  const bg = new THREE.ExtrudeGeometry(s, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 });
-  bg.translate(0, 0, -0.002);
-  const blade = new THREE.Mesh(bg, P.blade);
-  blade.rotation.y = Math.PI / 2;
-  blade.position.set(0, 0, -0.05);
-  knife.add(blade);
-  box(knife, 0.007, 0.005, 0.1, P.dark, 0, 0.0, -0.11);               // fuller
-  box(knife, 0.05, 0.014, 0.018, P.metal, 0, 0, -0.045);               // guard
-  box(knife, 0.028, 0.034, 0.11, P.poly, 0, 0, 0.012);                 // handle
-  for (let i = 0; i < 4; i++) box(knife, 0.03, 0.036, 0.006, P.accent, 0, 0, -0.025 + i * 0.024);
-  box(knife, 0.032, 0.036, 0.018, P.metal, 0, 0, 0.074);               // pommel
-  knife.rotation.set(0.25, 0, 0);
-  const right = new THREE.Group(); g.add(right);
-  box(right, 0.062, 0.07, 0.08, P.glove, 0.004, -0.006, 0.015);
+  const knife = arcKnife();
+  knife.rotation.set(.33, .48, -.12);
+  g.add(knife);
+  const right = new THREE.Group();
+  g.add(right);
+  roundedBox(right, .058, .063, .078, P.glove, .006, -.007, .015, .012);
+  for (let i = 0; i < 4; i++) {
+    const z = -.016 + i * .019;
+    roundedBox(right, .032, .046, .018, P.glove, -.018, -.003, z, .006);
+    roundedBox(right, .009, .021, .015, P.rubber, -.033, -.003, z, .004);
+  }
+  roundedBox(right, .024, .023, .06, P.glove, -.018, .021, .008, .008).rotation.x = .3;
+  roundedBox(right, .024, .007, .04, P.rubber, .01, .025, .02, .003);
+  box(right, .017, .002, .004, P.accent, .01, .029, .028);
   arm(right, P, [0.01, -0.03, 0.05], [0.08, -0.15, 0.36]);
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.02, -0.2); g.add(muzzle);
   return { g, muzzle, eject: null, mag: null, charge: null, slide: null, left: null, knife,
-    hip: new THREE.Vector3(0.17, -0.15, -0.3), ads: new THREE.Vector3(0.17, -0.15, -0.3), scale: 0.64 };
+    hip: new THREE.Vector3(0.155, -0.13, -0.3), ads: new THREE.Vector3(0.155, -0.13, -0.3), scale: 0.64 };
 }
 
 function buildBazooka(P) {

@@ -648,7 +648,7 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 #room-fullscreen[hidden] { display: none; }
 
 #character-picker {
-  width: min(880px, calc(100% - 24px));
+  width: min(980px, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
   padding: clamp(16px, 3.5vw, 36px);
   border: 1px solid #495763;
@@ -661,6 +661,10 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 #character-title { margin: 0; font-size: clamp(23px, 4vw, 36px); }
 #character-picker p { margin: 6px 0 22px; color: #a7b3bd; }
 #character-options { min-width: 0; padding: 0; margin: 0; border: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 840px) {
+  #character-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .character-card canvas { max-height: clamp(130px, 30dvh - 60px, 230px); object-fit: contain; }
+}
 .character-option { position: relative; display: flex; cursor: pointer; }
 .character-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .character-card {

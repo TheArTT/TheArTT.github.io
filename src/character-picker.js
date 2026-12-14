@@ -82,7 +82,7 @@ export function chooseCharacter(previous) {
   const description = document.getElementById('character-description');
   confirm.disabled = !portraitsReady;
   description.textContent = portraitsReady
-    ? 'Your character is visible to other players. All six play the same.'
+    ? 'Your character is visible to other players. All characters play the same.'
     : 'Loading operator models…';
   dialog.showModal();
   form.querySelector(':checked').focus();
@@ -110,7 +110,7 @@ export function chooseCharacter(previous) {
       if (!dialog.open) return;
       confirm.disabled = false;
       description.textContent = modelsLoaded
-        ? 'Your character is visible to other players. All six play the same.'
+        ? 'Your character is visible to other players. All characters play the same.'
         : 'Some operator models could not load; previews use the standard characters.';
     });
   }

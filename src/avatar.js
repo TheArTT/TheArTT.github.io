@@ -1,5 +1,6 @@
 // Original blocky "hop-bot" character with a procedural, direction-aware animation rig.
 import * as THREE from 'three';
+import { buildTerrorist } from './terrorist.js';
 import { arcKnife } from './arc-knife.js';
 import { reloadMotion } from './reload-motion.js';
 import { vx9Body, vx9Inset } from './vx9.js';
@@ -55,21 +56,22 @@ export class Avatar {
     this.root = new THREE.Group();
     this.body = group(this.root);                        // falls over on death
     this.importedModel = hasCharacterModel(character.id);
+    const standardBody = !this.importedModel && character.id !== 'terrorist';
     this.hips = group(this.body, 0, 0.9, 0);
-    if (!this.importedModel) {
+    if (standardBody) {
       box(this.hips, 0.42, 0.16, 0.26, suit, 0, 0.02, 0);
     }
     // legs: thigh -> knee -> shin -> foot
     this.legs = [];
     for (const sx of [-1, 1]) {
       const th = group(this.hips, sx * 0.13, -0.04, 0);
-      if (!this.importedModel) {
+      if (standardBody) {
         box(th, 0.17, 0.43, 0.2, suit, 0, -0.2, 0);
         box(th, 0.2, 0.15, 0.22, kit, 0, -0.12, -0.005);
         box(th, 0.12, 0.075, 0.035, trim, 0, -0.12, -0.125);
       }
       const kn = group(th, 0, -0.41, 0);
-      if (!this.importedModel) {
+      if (standardBody) {
         box(kn, 0.12, 0.1, 0.12, joint, 0, 0, 0);
         box(kn, 0.15, 0.38, 0.17, suit, 0, -0.2, 0);
         box(kn, 0.19, 0.15, 0.07, kit, 0, -0.1, -0.105);
@@ -81,7 +83,7 @@ export class Avatar {
     }
     // torso
     this.torso = group(this.hips, 0, 0.08, 0);
-    if (!this.importedModel) {
+    if (standardBody) {
       box(this.torso, 0.5, 0.48, 0.3, suit, 0, 0.26, 0);
       // Modern plate carrier, layered webbing, rifle magazines and radio pack.
       box(this.torso, 0.54, 0.38, 0.34, kit, 0, 0.27, -0.005);
@@ -108,7 +110,7 @@ export class Avatar {
       }
     }
     this.head = group(this.torso, 0, 0.52, 0);
-    if (!this.importedModel) {
+    if (standardBody) {
       box(this.head, 0.12, 0.08, 0.12, joint, 0, 0.03, 0);
       box(this.head, 0.36, 0.32, 0.36, suit, 0, 0.2, 0);
       switch (character.id) {
@@ -152,17 +154,23 @@ export class Avatar {
     this.arms = [];
     for (const sx of [-1, 1]) {
       const sh = group(this.torso, sx * 0.31, 0.42, 0);
-      if (!this.importedModel) {
+      if (standardBody) {
         box(sh, 0.13, 0.3, 0.13, suit, 0, -0.14, 0);
       }
       const el = group(sh, 0, -0.29, 0);
-      if (!this.importedModel) {
+      if (standardBody) {
         box(el, 0.12, 0.28, 0.12, suit, 0, -0.13, 0);
         box(el, 0.14, 0.1, 0.14, plate, 0, -0.06, 0);
         box(el, 0.13, 0.12, 0.13, kit, 0, -0.29, 0);
         box(el, 0.14, 0.11, 0.17, dark, 0, -0.39, -0.035);
       }
       this.arms.push({ sh, el });
+    }
+    if (character.id === 'terrorist') {
+      buildTerrorist(this, {
+        suit, kit, cloth, trim, plate, dark, joint,
+        amber: mat('#ff980e'), glint: mat('#fff4ab'),
+      });
     }
     // weapon pivot at chest
     this.gunPivot = group(this.torso, 0.05, 0.3, -0.18);

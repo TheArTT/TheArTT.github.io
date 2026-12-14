@@ -20,7 +20,7 @@ import { loadoutHtml, LOADOUT_KEYS } from './panels.js';
 // sheet materials bullets go through (with reduced damage)
 const PENETRABLE = new Set(['plywood', 'drywall', 'bglass']);
 
-const BOT_CHARACTERS = ['scout', 'soldier', 'hopper', 'rivet', 'glitch', 'moss'];
+const BOT_CHARACTERS = ['scout', 'soldier', 'hopper', 'rivet', 'glitch', 'moss', 'terrorist'];
 
 const now = () => performance.now() / 1000;
 const r2 = (v) => Math.round(v * 100) / 100;

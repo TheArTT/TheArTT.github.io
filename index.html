@@ -79,6 +79,19 @@
     <section class="card online">
       <div class="card-head"><h2>Online room</h2></div>
       <div class="field">
+        <div class="seg seg2" role="group" aria-label="Connection">
+          <button id="public-relay" type="button" class="on" aria-pressed="true">PUBLIC RELAY</button>
+          <button id="private-relay" type="button" aria-pressed="false">PRIVATE RELAY</button>
+        </div>
+      </div>
+      <div id="private-settings" hidden>
+        <div class="field">
+          <label class="mono" for="room-server">SERVER IP OR DOMAIN</label>
+          <input id="room-server" type="text" inputmode="url" maxlength="512" placeholder="play.example.com:8765" aria-describedby="server-hint status" autocomplete="off" autocapitalize="none" spellcheck="false">
+        </div>
+        <p class="mono hint" id="server-hint">Use a trusted WSS address on HTTPS. Include the port if needed.</p>
+      </div>
+      <div class="field">
         <label class="mono" for="room">ROOM CODE</label>
         <input id="room" maxlength="12" placeholder="ENTER ROOM CODE" aria-describedby="room-hint status" autocomplete="off" spellcheck="false">
       </div>
@@ -233,6 +246,6 @@
 </div>
 
 <noscript>Hoptown needs JavaScript and WebGL.</noscript>
-<script type="module" src="dist/game.js?v=room-code-1"></script>
+<script type="module" src="dist/game.js?v=relay-choice-1"></script>
 </body>
 </html>

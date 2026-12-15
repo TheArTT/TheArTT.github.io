@@ -29,12 +29,12 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
   - Teammates' death spots are marked.
   - Press **M** for the full-screen map.
 - **Bots:** 0–9 bots at Easy, Medium, Hard or Legendary. They pathfind, strafe, jump, throw grenades and knife you up close (see [Bot AI](#bot-ai))
-- **Multiplayer:** Peer-to-peer with a public relay fallback. Create a room and share the link (see [How multiplayer works](#how-multiplayer-works))
+- **Multiplayer:** Choose Public Relay or connect to a self-hosted Private Relay. Create a room and share the link (see [How multiplayer works](#how-multiplayer-works))
 - **Characters:** preview and choose Hopper, Rivet, Glitch, or Moss before spawning. The choice changes your appearance and carries over to your next match.
 
 ## How multiplayer works
 
-The game is a static site. Players connect through WebRTC and public relays.
+The game is a static site. Public Relay is the default. Players connect through WebRTC and public relays.
 
 ```mermaid
 flowchart LR
@@ -50,6 +50,28 @@ flowchart LR
 - **Host-authoritative state.** One player's browser is the host. It owns the match and round state, the bots, and everyone's money and inventory; the others mirror it.
 - **Host election without synchronised clocks.** The player who has been hosting longest wins (ties go to the lower id). Hosts broadcast their hosting *age* rather than a timestamp, so clocks on different machines never need to agree. A newcomer never takes over an existing room, and two rooms that formed separately merge automatically once their players can see each other.
 - **Host migration.** If the host leaves or goes silent, the lowest remaining id takes over, rebuilds the bots and re-syncs everyone. The match keeps going.
+
+### Private Relay
+
+Select **Online room → Private Relay**, enter the server IP or domain and port, then create or join a room. **Copy invite link** shares the address and room code. Each player connects directly to the Python relay via WebSocket. A player’s browser hosts the game and another player takes over if the host leaves. Anyone with access to the relay and the room code can join.
+
+On the VPS, install Python 3.10+ and run these commands from the repository directory. Replace the certificate paths with your own.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python room_server.py --host 0.0.0.0 --port 8765 \
+  --origin https://theartt.github.io \
+  --cert /path/to/fullchain.pem --key /path/to/privkey.pem
+```
+
+Allow inbound TCP on port 8765. Open `https://play.example.com:8765/healthz` with your own hostname or IP to check connectivity and browser trust. The GitHub Pages game automatically uses WSS for bare addresses.
+
+- For a domain, enter `play.example.com:8765` and use a trusted certificate covering that domain.
+- For an IP, enter `203.0.113.10:8765` with your actual IP. The trusted certificate must include that IP as an IP subject alternative name. To use both addresses on one listener, the certificate must cover both.
+- With a TLS reverse proxy, forward WebSocket upgrades and the query string to the relay on `127.0.0.1:8765`. Omit the certificate flags on the Python process and enter the public proxy URL, such as `wss://play.example.com/rooms`.
+
+For local HTTP testing, run `.venv/bin/python room_server.py --host 127.0.0.1` and use `ws://127.0.0.1:8765`. For controlled TLS testing, `--temporary-cert HOSTNAME_OR_IP` uses OpenSSL to generate a seven-day certificate. Each client needs to trust the printed CA file. Restarting generates a new CA. Remove temporary trust after testing.
 
 ## Bot AI
 

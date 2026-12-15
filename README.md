@@ -57,7 +57,7 @@ Use **Public Relay** in the game to play without setting up a server. With **Pri
 
 #### 1. Install the relay on your server
 
-Install Python 3.10+ with venv support. Run the following commands from the Hoptown repository on your VPS.
+Run the following commands from the Hoptown repository on your VPS. The virtual environment option requires Python 3.10+ with venv support.
 
 ```sh
 git pull
@@ -65,26 +65,48 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
+On Debian or Ubuntu, you can install the relay's only Python dependency through APT instead. Check the version available for your distribution before installing. The relay requires `websockets` 14 through 16.
+
+```sh
+sudo apt update
+apt-cache policy python3-websockets
+sudo apt install python3 python3-websockets
+python3 -c 'from websockets.asyncio.server import serve; import websockets; print(websockets.__version__)'
+```
+
+With the APT install, use `python3` wherever the relay commands below use `.venv/bin/python`. If your distribution packages an older version or the import fails, use the virtual environment commands above.
+
 Open inbound TCP port **8765** in your server firewall and cloud firewall, if present. If the server is behind a router, forward port 8765 to it. `0.0.0.0` is the listen address. Players enter the server's reachable IP or domain.
 
 #### 2. Get a trusted TLS certificate
 
 GitHub Pages uses HTTPS, so players need a secure WebSocket (`wss://`) with a trusted certificate for the exact IP or domain they enter. Use an existing certificate or get one free from Let's Encrypt. For Certbot's standalone mode, allow inbound TCP port **80** and make sure no other service is listening on it during issuance and renewal.
 
+On Debian or Ubuntu, install Certbot via Snap. If Snap is already installed, start with the `snap install` command.
+
+```sh
+sudo apt update
+sudo apt install snapd
+sudo snap install --classic certbot
+/snap/bin/certbot --version
+```
+
+Use `/snap/bin/certbot` to select the Snap version when an older system package is also installed.
+
 For a **domain**, point its DNS to your server and replace `play.example.com` with that domain.
 
 ```sh
-sudo certbot certonly --standalone -d play.example.com --cert-name hoptown-domain
+sudo /snap/bin/certbot certonly --standalone -d play.example.com --cert-name hoptown-domain
 ```
 
-For a **public IP address**, replace `YOUR_PUBLIC_IP` with the server's actual IP. Use [Certbot 5.3 or later](https://github.com/certbot/certbot/blob/main/certbot/CHANGELOG.md). If Certbot reports `unrecognized arguments: --ip-address`, check `certbot --version`. If you installed a newer version through Snap alongside the system version, use `sudo /snap/bin/certbot`.
+For a **public IP address**, replace `YOUR_PUBLIC_IP` with the server's actual IP. Use [Certbot 5.3 or later](https://github.com/certbot/certbot/blob/main/certbot/CHANGELOG.md). If Certbot reports `unrecognized arguments: --ip-address`, check `/snap/bin/certbot --version` and update it with `sudo snap refresh certbot`.
 
 ```sh
-sudo certbot certonly --standalone --preferred-profile shortlived \
+sudo /snap/bin/certbot certonly --standalone --preferred-profile shortlived \
   --ip-address YOUR_PUBLIC_IP --cert-name hoptown-ip
 ```
 
-Let's Encrypt IP certificates last about six days. Enable Certbot's automatic renewal and test it with `sudo certbot renew --dry-run` using the same Certbot installation.
+Let's Encrypt IP certificates last about six days. Enable Certbot's automatic renewal and test it with `sudo /snap/bin/certbot renew --dry-run` using the same Certbot installation.
 
 #### 3. Start the server and join a room
 

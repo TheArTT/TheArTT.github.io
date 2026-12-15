@@ -1,5 +1,5 @@
 import { MathUtils } from 'three';
-import { WEAPONS } from './config.js';
+import { WEAPONS, reloadDuration } from './config.js';
 
 // Normalized animation beats shared by the first-person and character rigs.
 const profiles = {
@@ -24,7 +24,7 @@ export function reloadMotion(id, progress, shells = 1) {
   if (id === 'shotgun') {
     const { reloadStart, reload, reloadEnd } = WEAPONS.shotgun;
     const count = MathUtils.clamp(shells || 1, 1, WEAPONS.shotgun.mag);
-    const duration = reloadStart + count * reload + reloadEnd;
+    const duration = reloadDuration(WEAPONS.shotgun, count);
     const cycle = MathUtils.clamp(Math.floor((t * duration - reloadStart) / reload), 0, count - 1);
     reach = (reloadStart + cycle * reload) / duration;
     low = reach + 0.35 * reload / duration;

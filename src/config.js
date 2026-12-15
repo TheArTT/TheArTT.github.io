@@ -44,62 +44,65 @@ export const MOVE = {
   jumpPadVel: 15.5,
 };
 
+// Direct hits use torso damage as the baseline. Head hits are lethal after protection checks.
+export const HIT_MULTIPLIERS = { body: 1, arm: 0.75, hand: 0.65, leg: 0.85, foot: 0.6 };
+
 export const WEAPONS = {
   rifle: {
     id: 'rifle', name: 'VX-9 Rifle', kind: 'primary', auto: true,
-    interval: 0.092, damage: 22, headMul: 1.65, falloffStart: 28, falloffEnd: 55, minDamage: 15,
-    mag: 30, reload: 1.85, spreadHip: 0.016, spreadAds: 0.003, bloomPerShot: 0.0016, bloomMax: 0.014,
+    interval: 0.092, damage: 24, falloffStart: 28, falloffEnd: 55, minDamage: 16,
+    mag: 30, reload: 1.95, spreadHip: 0.016, spreadAds: 0.005, bloomPerShot: 0.0016, bloomMax: 0.014,
     recoilPitch: 0.0042, recoilYaw: 0.0016, adsFov: 0.72, moveSpread: 0.025, airSpread: 0.05,
     pattern: true, sprayReset: 0.32,
   },
   sniper: {
     id: 'sniper', name: 'LR-7 Longbolt', kind: 'primary', auto: false, bolt: true, scope: true,
-    interval: 0.55, damage: 80, headMul: 2.5, falloffStart: 999, falloffEnd: 1000, minDamage: 80,
-    mag: 5, reload: 2.2, spreadHip: 0.085, spreadAds: 0.0004, bloomPerShot: 0, bloomMax: 0,
+    interval: 0.55, damage: 85,
+    mag: 5, reload: 2.4, spreadHip: 0.085, spreadAds: 0.0004, bloomPerShot: 0, bloomMax: 0,
     recoilPitch: 0.03, recoilYaw: 0.004, adsFov: 0.27, moveSpread: 0.022, airSpread: 0.09, speedMul: 0.93,
   },
   bazooka: {
     id: 'bazooka', name: 'Bazooka', kind: 'primary', auto: false, rocket: true,
-    interval: 0.9, mag: 1, reload: 2.45, speedMul: 0.92,
+    interval: 0.9, damage: 160, mag: 1, reload: 2.8, speedMul: 0.92,
     spreadHip: 0, spreadAds: 0, bloomPerShot: 0, bloomMax: 0,
     recoilPitch: 0.055, recoilYaw: 0.006, adsFov: 0.86, moveSpread: 0, airSpread: 0,
   },
   pistol: {
     id: 'pistol', name: 'K-12 Sidearm', kind: 'secondary', auto: false,
-    interval: 0.15, damage: 31, headMul: 1.8, falloffStart: 18, falloffEnd: 40, minDamage: 20,
-    mag: 12, reload: 1.15, spreadHip: 0.011, spreadAds: 0.003, bloomPerShot: 0.006, bloomMax: 0.025,
+    interval: 0.15, damage: 32, falloffStart: 18, falloffEnd: 40, minDamage: 19,
+    mag: 12, reload: 1.1, spreadHip: 0.011, spreadAds: 0.007, bloomPerShot: 0.006, bloomMax: 0.025,
     recoilPitch: 0.009, recoilYaw: 0.0022, adsFov: 0.85, moveSpread: 0.012, airSpread: 0.03,
   },
   smg: {
     id: 'smg', name: 'Hornet SMG', kind: 'primary', auto: true,
-    interval: 0.066, damage: 18, headMul: 1.5, falloffStart: 14, falloffEnd: 34, minDamage: 11,
-    mag: 32, reload: 1.6, spreadHip: 0.02, spreadAds: 0.0065, bloomPerShot: 0.0011, bloomMax: 0.015,
+    interval: 0.066, damage: 19, falloffStart: 14, falloffEnd: 34, minDamage: 10,
+    mag: 32, reload: 1.65, spreadHip: 0.02, spreadAds: 0.009, bloomPerShot: 0.0011, bloomMax: 0.015,
     recoilPitch: 0.003, recoilYaw: 0.0016, adsFov: 0.8, moveSpread: 0.007, airSpread: 0.028, speedMul: 1.05,
     pattern: true, patternScale: 0.62, sprayReset: 0.26,
   },
   shotgun: {
     id: 'shotgun', name: 'Breacher-8', kind: 'primary', auto: false, pump: true, shells: true,
-    interval: 0.8, damage: 13, pellets: 9, pelletCone: 0.062, headMul: 1.35, falloffStart: 7, falloffEnd: 22, minDamage: 3,
-    mag: 6, reload: 0.42, reloadStart: 0.28, reloadEnd: 0.42, spreadHip: 0.012, spreadAds: 0.004, bloomPerShot: 0, bloomMax: 0,
+    interval: 0.8, damage: 14, pellets: 9, pelletCone: 0.062, falloffStart: 7, falloffEnd: 22, minDamage: 3,
+    mag: 6, reload: 0.38, reloadStart: 0.25, reloadEnd: 0.37, spreadHip: 0.012, spreadAds: 0.004, bloomPerShot: 0, bloomMax: 0,
     recoilPitch: 0.042, recoilYaw: 0.006, adsFov: 0.88, moveSpread: 0.004, airSpread: 0.012, speedMul: 0.98,
   },
   hcannon: {
     id: 'hcannon', name: 'Hammer .50', kind: 'secondary', auto: false, heavy: true,
-    interval: 0.36, damage: 54, headMul: 2.3, falloffStart: 20, falloffEnd: 45, minDamage: 36,
-    mag: 7, reload: 1.55, spreadHip: 0.014, spreadAds: 0.0015, bloomPerShot: 0.024, bloomMax: 0.05,
+    interval: 0.36, damage: 55, falloffStart: 20, falloffEnd: 45, minDamage: 35,
+    mag: 7, reload: 1.7, spreadHip: 0.014, spreadAds: 0.0045, bloomPerShot: 0.024, bloomMax: 0.05,
     recoilPitch: 0.032, recoilYaw: 0.006, adsFov: 0.82, moveSpread: 0.03, airSpread: 0.06, speedMul: 0.97,
   },
   atlas: {
     id: 'atlas', name: 'Atlas LMG', kind: 'primary', auto: true,
-    interval: 0.105, damage: 21, headMul: 1.55, falloffStart: 24, falloffEnd: 52, minDamage: 14,
-    mag: 60, reload: 3.2, spreadHip: 0.027, spreadAds: 0.006, bloomPerShot: 0.0015, bloomMax: 0.018,
+    interval: 0.105, damage: 26, falloffStart: 24, falloffEnd: 52, minDamage: 17,
+    mag: 60, reload: 3.5, spreadHip: 0.027, spreadAds: 0.0075, bloomPerShot: 0.0015, bloomMax: 0.018,
     recoilPitch: 0.0052, recoilYaw: 0.0019, adsFov: 0.76, moveSpread: 0.039, airSpread: 0.064, speedMul: 0.85,
     pattern: true, patternScale: 1.2, sprayReset: 0.37,
   },
   wasp: {
     id: 'wasp', name: 'Wasp Auto', kind: 'secondary', auto: true,
-    interval: 0.088, damage: 15, headMul: 1.45, falloffStart: 10, falloffEnd: 28, minDamage: 8,
-    mag: 18, reload: 1.35, spreadHip: 0.025, spreadAds: 0.008, bloomPerShot: 0.0024, bloomMax: 0.028,
+    interval: 0.088, damage: 16, falloffStart: 10, falloffEnd: 28, minDamage: 9,
+    mag: 18, reload: 1.3, spreadHip: 0.025, spreadAds: 0.01, bloomPerShot: 0.0024, bloomMax: 0.028,
     recoilPitch: 0.0048, recoilYaw: 0.002, adsFov: 0.88, moveSpread: 0.022, airSpread: 0.043,
   },
   knife: {
@@ -113,6 +116,10 @@ export const SECONDARIES = ['pistol', 'hcannon', 'wasp'];
 export const GUNS = [...PRIMARIES, ...SECONDARIES];
 export const DEFAULT_LOADOUT = { primary: 'rifle', secondary: 'pistol' };
 
+export function reloadDuration(weapon, rounds = weapon.mag) {
+  return weapon.shells ? weapon.reloadStart + rounds * weapon.reload + weapon.reloadEnd : weapon.reload;
+}
+
 export const KNIFE = {
   id: 'knife', name: 'Arc Knife', slot: 4,
   range: 2.3, damage: 200, cooldown: 0.5, hitDelay: 0.07, cone: 0.55, speedMul: 1.08,
@@ -124,7 +131,7 @@ export const GRENADE = {
 };
 
 export const ROCKET = {
-  speed: 42, life: 3, radius: 5.2, maxDamage: 140, minFrac: 0.15, selfDamageMul: 0.5,
+  speed: 42, life: 3, radius: 5.2, maxDamage: 110, minFrac: 0.15, selfDamageMul: 0.5,
 };
 
 export const BLINK = {

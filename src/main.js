@@ -5,7 +5,7 @@ import { LocalNet, RtcNet, ServerNet, normalizeServerAddress, waitForRoom } from
 import { WEAPONS, PRIMARIES, SECONDARIES, DEFAULT_LOADOUT } from './config.js';
 import { ICONS } from './hud.js';
 import { ACTIONS, RISKY, loadBinds, buildMap, keyName } from './keybinds.js';
-import { setPanelKey } from './panels.js';
+import { setPanelKey, weaponStats } from './panels.js';
 import { DIFFICULTIES } from './bots.js';
 import { MenuPreview } from './preview.js';
 import { loadCharacterModels } from './character-models.js';
@@ -241,9 +241,8 @@ $('invert').checked = settings.invert; $('invert').onchange = () => { settings.i
 let loadout = { ...DEFAULT_LOADOUT, ...store.get('loadout', {}) };
 if (!PRIMARIES.includes(loadout.primary)) loadout.primary = DEFAULT_LOADOUT.primary;
 if (!SECONDARIES.includes(loadout.secondary)) loadout.secondary = DEFAULT_LOADOUT.secondary;
-const WTAG = { bazooka: 'ROCKETS · SPLASH', rifle: 'ALL-ROUND', smg: 'FAST · CLOSE', shotgun: 'CLOSE · 1-PUMP', sniper: 'LONG · 1-TAP HEAD', pistol: 'QUICK', hcannon: 'HEAVY · 1-TAP HEAD', atlas: '60 ROUNDS · HEAVY', wasp: 'AUTO · CLOSE' };
 function paintLoadout() {
-  const tile = (w, slot) => `<button type="button" class="lo-tile${loadout[slot] === w ? ' on' : ''}" data-w="${w}" data-slot="${slot}">${ICONS[w]}<span>${WEAPONS[w].name.toUpperCase()}</span><small>${WTAG[w]}</small></button>`;
+  const tile = (w, slot) => `<button type="button" class="lo-tile${loadout[slot] === w ? ' on' : ''}" data-w="${w}" data-slot="${slot}">${ICONS[w]}<span>${WEAPONS[w].name.toUpperCase()}</span><small>${weaponStats(w)}</small></button>`;
   $('lo-primary').innerHTML = PRIMARIES.map(w => tile(w, 'primary')).join('');
   $('lo-secondary').innerHTML = SECONDARIES.map(w => tile(w, 'secondary')).join('');
   $('lo-sum').textContent = `${WEAPONS[loadout.primary].name.toUpperCase()} + ${WEAPONS[loadout.secondary].name.toUpperCase()}`;

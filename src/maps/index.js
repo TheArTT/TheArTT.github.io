@@ -9,9 +9,10 @@ import * as oasis from './oasis.js';
 import * as summit from './summit.js';
 import * as pier from './pier.js';
 import * as city from './city.js';
+import * as jungle from './jungle.js';
 import { STAIR_LOG } from '../mapkit.js';
 
-export const MAPS = { maple, sunstone, drill, saltworks, glasshouse, switchyard, oasis, summit, pier, city };
+export const MAPS = { maple, sunstone, drill, saltworks, glasshouse, switchyard, oasis, summit, pier, city, jungle };
 export const MAP_LIST = Object.values(MAPS).map(map => map.info);
 
 export function buildMap(id, world, scene) {
@@ -24,4 +25,4 @@ export function buildMap(id, world, scene) {
 }
 
 // maps that have plant sites (the first is the default for plant & defuse)
-export const PLANT_MAPS = ['saltworks', 'sunstone', 'switchyard', 'oasis', 'summit', 'pier', 'city'];
+export const PLANT_MAPS = ['saltworks', 'sunstone', 'switchyard', 'oasis', 'summit', 'pier', 'city', 'jungle'];

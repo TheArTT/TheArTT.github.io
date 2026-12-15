@@ -629,8 +629,8 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 .win-bar span { color: var(--accent); font-size: 11px; letter-spacing: .2em; }
 .win-bar h2 { margin: 4px 0 0; font-size: clamp(28px, 4vw, 50px); line-height: 1; text-transform: uppercase; }
 .win-foot { padding: 14px 16px; }
-:is(#menu, #pause) .mapsel { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-#menu .mapbtn { min-height: 58px; padding: 8px 10px; }
+#menu .mapsel { display: flex; flex-wrap: wrap; }
+#menu .mapbtn { flex: 1 0 max(142px, calc(25% - 6px)); min-height: 58px; padding: 8px 10px; }
 #menu .mapbtn small { margin-top: 3px; color: var(--muted); }
 #menu .mapbtn.na { opacity: .73; }
 #menu .mapbtn.na::after { letter-spacing: 0; }
@@ -666,7 +666,8 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 }
 @media (max-width: 580px) {
   .nb { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "prev" "solo" "online" "tabs"; }
-  #menu .mapsel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #menu .mapbtn { flex-basis: calc(50% - 4px); }
+  #menu .mapbtn b { font-size: clamp(12px, 3.7vw, 15px); }
   #menu .lo-pop { left: 0; right: auto; }
   #tab-settings.on { grid-template-columns: minmax(0, 1fr); }
 }

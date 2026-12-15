@@ -19,6 +19,7 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
   - **Drill Hall:** a compact, mirrored indoor warehouse for 1v1 and 2v2. Plywood and drywall can be shot through; concrete and steel stop bullets.
   - **Glasshouse:** a botanical arena with nursery sheds, lily ponds, service yards, and a raised conservatory deck accessible by stairs and jump pads.
   - **Switchyard:** a freight yard with staggered railcars, an elevated crossing reached by stairs or jump pads, and two loading sites for Plant & Defuse.
+  - **Jungle Falls** is an extra large 168 × 148 m island map. Climb to the waterfall lookout, cross the rope bridge to the sun temple, or follow the beach to the fishing docks. Health and blink pickups line the trails. All four modes are supported.
 - **Modes:**
   - **Free For All:** first to 20 kills.
   - **Team Deathmatch:** first team to 40 kills.

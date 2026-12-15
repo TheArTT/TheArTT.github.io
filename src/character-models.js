@@ -3,8 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MODEL_FILES = {
-  scout: 'Scout-HD.glb',
-  terrorist: 'CinderPro.glb',
+  scout: ['Scout-HD.glb', '8df5b4e2'],
+  terrorist: ['CinderPro.glb', '02d9a8ae'],
 };
 
 let models = null;
@@ -165,13 +165,55 @@ function prepareModel(gltf, id) {
   return model;
 }
 
+const MODEL_CACHE = 'hoptown-character-models';
+
+async function parsePackedModel(loader, buffer, assetPath) {
+  // Some hosts apply HTTP content encoding to .gz files automatically.
+  const signature = new Uint8Array(buffer, 0, Math.min(2, buffer.byteLength));
+  if (signature[0] === 0x1f && signature[1] === 0x8b) {
+    const decoded = new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'));
+    buffer = await new Response(decoded).arrayBuffer();
+  }
+  return loader.parseAsync(buffer, assetPath);
+}
+
+async function loadModel(loader, file, revision) {
+  const url = new URL(`assets/characters/${file}`, document.baseURI);
+  if (typeof DecompressionStream !== 'function') return loader.loadAsync(url.href);
+
+  const packed = `${url.href}.gz?v=${revision}`;
+  const assetPath = new URL('.', url).href;
+  const cache = await globalThis.caches?.open(MODEL_CACHE).catch(() => undefined);
+  const cached = await cache?.match(packed).catch(() => undefined);
+  if (cached) {
+    try {
+      return await parsePackedModel(loader, await cached.arrayBuffer(), assetPath);
+    } catch {
+      await cache.delete(packed).catch(() => {});
+    }
+  }
+
+  try {
+    const response = await fetch(packed);
+    if (!response.ok) throw new Error(`Model download returned ${response.status}`);
+    const buffer = await response.arrayBuffer();
+    const model = await parsePackedModel(loader, buffer, assetPath);
+    if (cache) {
+      // Save only successfully parsed files. Cache failures never block play.
+      cache.put(packed, new Response(buffer)).catch(() => {});
+    }
+    return model;
+  } catch {
+    return loader.loadAsync(url.href);
+  }
+}
+
 export function loadCharacterModels() {
   if (models) return Promise.resolve(models);
   if (!loading) {
     const loader = new GLTFLoader();
-    loading = Promise.all(Object.entries(MODEL_FILES).map(async ([id, file]) => {
-      const url = new URL(`assets/characters/${file}`, document.baseURI).href;
-      const gltf = await loader.loadAsync(url);
+    loading = Promise.all(Object.entries(MODEL_FILES).map(async ([id, [file, revision]]) => {
+      const gltf = await loadModel(loader, file, revision);
       return [id, prepareModel(gltf, id)];
     })).then(entries => {
       models = Object.fromEntries(entries);

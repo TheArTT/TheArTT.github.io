@@ -180,6 +180,8 @@ npm run serve   # http://localhost:8123
 ```
 Add `?local=1` to the URL to test multiplayer between tabs of the same browser without WebRTC. It swaps the network layer for a `BroadcastChannel` transport behind the same interface.
 
+When replacing a playable character GLB, regenerate its compressed copy with `gzip -n -9c model.glb > model.glb.gz`. Update the revision in [character-models.js](src/character-models.js) to the first eight characters from `sha256sum model.glb.gz` so browsers fetch the new asset. Keep the original GLB for browsers without gzip decompression support.
+
 ### Tests
 
 `test/` has 51 headless-browser scripts (Puppeteer). They open several game clients in one browser over the local transport and check real behaviour: joining, mode rules, rounds and the plant economy, host migration (close the host and check the match continues), map integrity, combat, movement and frame-time performance. Start the dev server, then run any script:

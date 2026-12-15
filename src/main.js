@@ -187,6 +187,14 @@ function startPreview() {
   if (!params.has('nopreview')) preview.start();
 }
 startPreview();
+const connection = navigator.connection;
+if (!connection?.saveData && !['slow-2g', '2g'].includes(connection?.effectiveType)) {
+  window.addEventListener('load', () => {
+    const warmModels = () => loadCharacterModels().catch(() => {});
+    if (window.requestIdleCallback) window.requestIdleCallback(warmModels, { timeout: 2000 });
+    else setTimeout(warmModels, 1000);
+  }, { once: true });
+}
 // room codes are case-insensitive: everything is upper-cased and stripped to A–Z / 0–9
 const normRoom = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 $('room').value = normRoom(params.get('room'));

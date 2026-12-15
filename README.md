@@ -71,6 +71,34 @@ Allow inbound TCP on port 8765. Open `https://play.example.com:8765/healthz` wit
 - For an IP, enter `203.0.113.10:8765` with your actual IP. The trusted certificate must include that IP as an IP subject alternative name. To use both addresses on one listener, the certificate must cover both.
 - With a TLS reverse proxy, forward WebSocket upgrades and the query string to the relay on `127.0.0.1:8765`. Omit the certificate flags on the Python process and enter the public proxy URL, such as `wss://play.example.com/rooms`.
 
+#### Free certificates from Let's Encrypt
+
+Run Certbot on the VPS that controls the address. With `--standalone`, allow inbound TCP port 80 and leave it available for Certbot to validate the address and renew the certificate. For a domain, point its DNS to your VPS first.
+
+For the public IP `188.213.198.193`, use [Certbot 5.3 or later](https://github.com/certbot/certbot/blob/main/certbot/CHANGELOG.md). Let's Encrypt IP certificates last about six days.
+
+```sh
+sudo certbot certonly --standalone --preferred-profile shortlived \
+  --ip-address 188.213.198.193 --cert-name hoptown-ip
+```
+
+For a domain, use the following command and replace the example hostname.
+
+```sh
+sudo certbot certonly --standalone -d play.example.com --cert-name hoptown-domain
+```
+
+Pass Certbot's live PEM paths to Python. This example uses the IP certificate. For a domain, use `hoptown-domain` in both paths and enter the domain in the game.
+
+```sh
+.venv/bin/python room_server.py --host 0.0.0.0 --port 8765 \
+  --origin https://theartt.github.io \
+  --cert /etc/letsencrypt/live/hoptown-ip/fullchain.pem \
+  --key /etc/letsencrypt/live/hoptown-ip/privkey.pem
+```
+
+Give the relay service account read access to these files and traversal access to their parent directories. Keep the private key restricted to the service account and administrators. Enable your Certbot installation's automatic renewal and check it with `sudo certbot renew --dry-run`. The relay checks the live files every minute and uses renewed certificates for new connections while current matches continue.
+
 For local HTTP testing, run `.venv/bin/python room_server.py --host 127.0.0.1` and use `ws://127.0.0.1:8765`. For controlled TLS testing, `--temporary-cert HOSTNAME_OR_IP` uses OpenSSL to generate a seven-day certificate. Each client needs to trust the printed CA file. Restarting generates a new CA. Remove temporary trust after testing.
 
 ## Bot AI

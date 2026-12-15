@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import secrets
 import ssl
+import sys
 import subprocess
 from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs, urlsplit
@@ -147,14 +148,51 @@ def health_check(connection, request):
     return None
 
 
+class RelayTLS:
+    def __init__(self, cert, key):
+        self.files = Path(cert), Path(key)
+        self.stamps = self.file_stamps()
+        self.listener = self.load_context()
+        self.current = self.listener
+        self.listener.sni_callback = self.select_context
+
+    def load_context(self):
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(*self.files)
+        return context
+
+    def file_stamps(self):
+        # Follow Certbot's symlinks to detect a newly issued pair.
+        return tuple((info.st_dev, info.st_ino, info.st_mtime_ns)
+                     for info in (path.stat() for path in self.files))
+
+    def select_context(self, connection, _hostname, _listener):
+        # The callback also runs for clients connecting by IP without SNI.
+        connection.context = self.current
+
+    async def watch(self, interval=60):
+        last_error = None
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                stamps = self.file_stamps()
+                if stamps != self.stamps:
+                    self.current = self.load_context()
+                    self.stamps = stamps
+                    print("Relay TLS certificate reloaded.", flush=True)
+                last_error = None
+            except OSError as error:
+                if str(error) != last_error:
+                    print(f"Could not reload relay TLS certificate: {error}",
+                          file=sys.stderr, flush=True)
+                    last_error = str(error)
+
+
 async def run(args, trust_ca=None):
-    tls = None
-    if args.cert:
-        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        tls.load_cert_chain(args.cert, args.key)
+    tls = RelayTLS(args.cert, args.key) if args.cert else None
     relay = RoomServer(args.room_size, args.max_clients)
     async with serve(
-        relay.handle, args.host, args.port, ssl=tls, origins=args.origin,
+        relay.handle, args.host, args.port, ssl=tls.listener if tls else None, origins=args.origin,
         process_request=health_check,
         max_size=MAX_MESSAGE, max_queue=8, compression=None,
         open_timeout=10, ping_interval=20, ping_timeout=15, close_timeout=3,
@@ -165,7 +203,10 @@ async def run(args, trust_ca=None):
             print(f"Game server address: wss://{args.temporary_cert[1]}:{args.port}", flush=True)
             print(f"Browser check: https://{args.temporary_cert[1]}:{args.port}/healthz", flush=True)
             print(f"Client trust certificate: {trust_ca}", flush=True)
-        await asyncio.Future()
+        if tls and not trust_ca:
+            await tls.watch()
+        else:
+            await asyncio.Future()
 
 
 def main():

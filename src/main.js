@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Game } from './game.js';
 import { initAudio, setVolume } from './audio.js';
-import { LocalNet, RtcNet, ServerNet, normalizeServerAddress, waitForRoom } from './net.js';
+import { LocalNet, RtcNet, waitForRoom } from './net.js';
 import { WEAPONS, PRIMARIES, SECONDARIES, DEFAULT_LOADOUT } from './config.js';
 import { ICONS } from './hud.js';
 import { ACTIONS, RISKY, loadBinds, buildMap, keyName } from './keybinds.js';
@@ -190,7 +190,6 @@ startPreview();
 // room codes are case-insensitive: everything is upper-cased and stripped to A–Z / 0–9
 const normRoom = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 $('room').value = normRoom(params.get('room'));
-$('room-server').value = params.get('server') || '';
 $('room').addEventListener('input', () => { const el = $('room'), at = el.selectionStart, v = normRoom(el.value); if (v !== el.value) { el.value = v; try { el.setSelectionRange(at, at); } catch { } } });
 
 function bindRange(id, key, fmt = (v) => v) {
@@ -255,16 +254,6 @@ async function start(mode, pickCharacter = chooseCharacter) {
     $('room').focus();
     return;
   }
-  let server = '';
-  if (mode !== 'offline') {
-    try {
-      server = normalizeServerAddress($('room-server').value);
-    } catch (error) {
-      status.textContent = error.message;
-      $('room-server').focus();
-      return;
-    }
-  }
   if (!renderer) {
     preview.stop();
     try {
@@ -281,10 +270,10 @@ async function start(mode, pickCharacter = chooseCharacter) {
   if (mode !== 'offline') {
     const room = code || randRoom();
     status.textContent = joining ? `Looking for room ${room}…` : `Creating room ${room}…`;
-    const local = !server && params.has('local');
-    const net = server ? new ServerNet(server) : local ? new LocalNet() : new RtcNet();
+    const local = params.has('local');
+    const net = local ? new LocalNet() : new RtcNet();
     const testNet = params.has('test') ? { relays: params.get('relay') ? [params.get('relay')] : undefined, noP2P: params.has('nop2p') } : {};
-    const buttons = ['create-room', 'join-room', 'play-bots', 'room-server'].map($);
+    const buttons = ['create-room', 'join-room', 'play-bots'].map($);
     buttons.forEach(button => { button.disabled = true; });
     try {
       await net.connect(room, { deafMs: +(params.get('deaf') || 0), idPrefix: params.get('idp') || undefined, ...testNet });
@@ -297,7 +286,7 @@ async function start(mode, pickCharacter = chooseCharacter) {
     } catch (error) {
       console.error(error);
       net.leave();
-      status.textContent = server ? error.message : 'Could not connect. Check your connection and try again.';
+      status.textContent = 'Could not connect. Check your connection and try again.';
       startPreview();
       return;
     } finally {
@@ -318,8 +307,6 @@ async function start(mode, pickCharacter = chooseCharacter) {
     $('room').value = opts.roomCode;
     const url = new URL(location.href);
     url.searchParams.set('room', opts.roomCode);
-    if (server) url.searchParams.set('server', server);
-    else url.searchParams.delete('server');
     history.replaceState(null, '', url);
   } else {
     enterLockedFullscreen();
@@ -369,7 +356,7 @@ function leaveToMenu(msg = '') {
   $('pause').style.display = 'none'; $('hud').style.display = 'none'; $('menu').style.display = 'block';
   preview.setMap(selMap);
   startPreview();
-  const url = new URL(location.href); url.searchParams.delete('room'); url.searchParams.delete('server'); history.replaceState(null, '', url);
+  const url = new URL(location.href); url.searchParams.delete('room'); history.replaceState(null, '', url);
   $('status').textContent = msg;
 }
 
@@ -388,7 +375,11 @@ $('copy-code').onclick = async () => {
   setTimeout(() => { b.innerHTML = `COPY ROOM CODE · <b id="code-val">${code}</b>`; }, 1500);
 };
 $('copy-link').onclick = async () => {
-  try { await navigator.clipboard.writeText(location.href); $('copy-link').textContent = 'COPIED ✓'; } catch { $('copy-link').textContent = location.href; }
+  if (!game?.roomCode) return;
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set('room', game.roomCode);
+  try { await navigator.clipboard.writeText(url.href); $('copy-link').textContent = 'COPIED ✓'; }
+  catch { $('copy-link').textContent = url.href; }
   setTimeout(() => $('copy-link').textContent = 'COPY INVITE LINK', 1500);
 };
 $('quit').onclick = () => leaveToMenu();
@@ -517,9 +508,7 @@ function renderPause() {
     if ($('code-val')) $('code-val').textContent = game.roomCode;
     const ns = game.netStatus();
     const sig = Object.entries(ns.sig || {}).map(([k, v]) => `${k} ${v}`).join(' · ');
-    $('net-status').textContent = ns.server
-      ? (ns.error || `● Room server · ${ns.peers + 1} players · ${new URL(ns.server).host}`)
-      : ns.peers
+    $('net-status').textContent = ns.peers
       ? `● Connected · ${ns.peers + 1} players · host: ${ns.hostName}${ns.relayed ? ` · ${ns.relayed} via relay (your network blocks direct links)` : ''}`
       : `● Searching for other players… Friends join with the same code. Networks: ${sig || '…'} · relay ${ns.brokers}${ns.error ? ' · ' + String(ns.error).slice(0, 80) : ''}`;
   }

@@ -1,7 +1,8 @@
 // Core game: players, combat, projectiles, match flow, networking glue and rendering.
 import * as THREE from 'three';
-import { SIM_DT, PLAYER, MOVE, WEAPONS, GRENADE, ROCKET, BLINK, MATCH, STREAKS, COLORS, KNIFE, PRIMARIES, SECONDARIES, GUNS, DEFAULT_LOADOUT, PLANT } from './config.js';
-import { World, rayBox } from './physics.js';
+import { SIM_DT, PLAYER, MOVE, WEAPONS, GRENADE, ROCKET, BLINK, MATCH, STREAKS, COLORS, KNIFE, PRIMARIES, SECONDARIES, GUNS, DEFAULT_LOADOUT, PLANT, reloadDuration } from './config.js';
+import { World } from './physics.js';
+import { tracePlayer, hitDamage } from './combat.js';
 import { buildMap, PLANT_MAPS } from './maps/index.js';
 import { Breakables } from './breakables.js';
 import { MODES, TEAMS, FLAG, other, resolveRules } from './modes.js';
@@ -574,21 +575,18 @@ export class Game {
       }
       wh = { ...h, t: tIn }; break;
     }
-    let bestT = wh ? wh.t : 250, target = null, head = false;
+    let bestT = wh ? wh.t : 250, target = null, part = null;
     for (const o of this.players.values()) {
       if (o === p || !o.alive || o.afk || !this.isEnemy(p, o)) continue;
-      const hb = this.hitboxes(o);
-      const rh = rayBox(eye[0], eye[1], eye[2], d[0], d[1], d[2], hb.head[0], hb.head[1]);
-      if (rh && rh.t < bestT) { bestT = rh.t; target = o; head = true; }
-      const rb = rayBox(eye[0], eye[1], eye[2], d[0], d[1], d[2], hb.body[0], hb.body[1]);
-      if (rb && rb.t < bestT) { bestT = rb.t; target = o; head = false; }
+      const hit = tracePlayer(eye, d, this.posOf(o), o.yaw, this.crouchOf(o));
+      if (hit && hit.t < bestT) { bestT = hit.t; target = o; part = hit.part; }
     }
     let mult = 1;
     for (const l of layers) if (l.tIn < bestT) mult *= l.keep;
-    return { wh, t: bestT, target, head, mult, layers: layers.filter(l => l.tIn < bestT), eye, d, point: [eye[0] + d[0] * bestT, eye[1] + d[1] * bestT, eye[2] + d[2] * bestT] };
+    return { wh, t: bestT, target, part, head: part === 'head', mult, layers: layers.filter(l => l.tIn < bestT), eye, d, point: [eye[0] + d[0] * bestT, eye[1] + d[1] * bestT, eye[2] + d[2] * bestT] };
   }
 
-  // Hitscan shot (or a spread of pellets). Returns {target, head, point} of the first ray.
+  // Hitscan shot (or a spread of pellets). Returns the first ray's target, part, head and point.
   fire(p, yaw, pitch, adsAmt, muzzle) {
     const W = WEAPONS[p.weapon];
     if (W.shells && this.time < p.reloadUntil) { p.reloadUntil = 0; if (p.isLocal) this.vm.cancelReload(); }
@@ -619,11 +617,10 @@ export class Game {
         if (n === 1) this.effects.burst(pout, 4, '#d8c49a', 2.2, 0.4, r.d, 8, 0.05);
       }
       if (r.target) {
-        let dmg = W.damage * r.mult;
-        if (r.t > W.falloffStart) dmg = Math.max(W.minDamage, W.damage - (W.damage - W.minDamage) * Math.min(1, (r.t - W.falloffStart) / (W.falloffEnd - W.falloffStart)));
-        if (r.head) dmg *= W.headMul;
         const h = hits.get(r.target) || { dmg: 0, head: false, point: r.point };
-        h.dmg += dmg; h.head = h.head || r.head; hits.set(r.target, h);
+        h.dmg += hitDamage(W, r.part, r.t, r.mult);
+        if (r.head) { h.head = true; h.point = r.point; }
+        hits.set(r.target, h);
       } else if (r.wh && r.wh.box.tag !== 'invisible') {
         this.effects.impact(r.point, r.wh.normal, r.wh.box.mat, n > 1 ? 0.5 : W.heavy || p.weapon === 'sniper' ? 1.6 : 1);
         if (r.wh.box.brk) this.brk.hit(r.wh.box, W.damage);
@@ -631,8 +628,9 @@ export class Game {
       }
     }
     p.mag[p.weapon]--;
-    p.nextShot = Math.max(p.nextShot + W.interval, this.time + W.interval * 0.5);
-    if (p.nextShot < this.time) p.nextShot = this.time + W.interval;
+    // Keep automatic fire on cadence, without a half-length cooldown after an idle period.
+    const continuous = W.auto && this.time - p.nextShot < W.interval * 0.5;
+    p.nextShot = (continuous ? p.nextShot : this.time) + W.interval;
     p.bloom = Math.min(W.bloomMax, p.bloom + W.bloomPerShot);
     p.protectUntil = 0; p.firedSinceSpawn = true;
 
@@ -645,18 +643,7 @@ export class Game {
     }
     if (this.net && (p.isLocal || p.isBot)) this.net.send('shot', { id: p.id, o: from.map(r2), e: ends[0].map(r2), es: n > 1 ? ends.slice(1).map(e => e.map(r2)) : undefined, w: p.weapon });
     if (p.mag[p.weapon] <= 0) this.reload(p);
-    return { target: first.target, head: first.head, point: first.point };
-  }
-
-  hitboxes(o) {
-    const pos = this.posOf(o), c = this.crouchOf(o);
-    const h = c ? PLAYER.crouchHeight : PLAYER.height;
-    const r = PLAYER.radius;
-    const headH = 0.46;
-    return {
-      body: [[pos[0] - r, pos[1], pos[2] - r], [pos[0] + r, pos[1] + h - headH, pos[2] + r]],
-      head: [[pos[0] - 0.24, pos[1] + h - headH, pos[2] - 0.24], [pos[0] + 0.24, pos[1] + h + 0.02, pos[2] + 0.24]],
-    };
+    return { target: first.target, part: first.part, head: first.head, point: first.point };
   }
 
   // Spray pattern: the first shots climb straight up; longer bursts add a left/right sway.
@@ -682,13 +669,28 @@ export class Game {
     const W = WEAPONS[p.weapon];
     if (W.melee) return;
     if (p.mag[p.weapon] >= W.mag || this.time < p.reloadUntil || !p.alive) return;
-    let dur = W.reload, shells = 0;
-    if (W.shells) { shells = W.mag - p.mag[p.weapon]; dur = W.reloadStart + shells * W.reload + W.reloadEnd; p.reloadBase = p.mag[p.weapon]; }
+    const shells = W.shells ? W.mag - p.mag[p.weapon] : 0;
+    const dur = reloadDuration(W, shells);
+    if (W.shells) p.reloadBase = p.mag[p.weapon];
     p.reloadShells = shells;
     p.reloadStart = this.time;
     p.reloadUntil = this.time + dur;
     p.reloadWeapon = p.weapon;
     if (p.isLocal) { this.vm.startReload(dur, shells); sfx.reload(null, p.weapon); }
+  }
+
+  _advanceReload(p) {
+    if (p.reloadWeapon !== p.weapon) { p.reloadUntil = 0; return; }
+    const W = WEAPONS[p.weapon];
+    if (W.shells) {
+      const inserted = Math.floor((this.time - p.reloadStart - W.reloadStart) / W.reload);
+      const mag = Math.min(W.mag, p.reloadBase + inserted);
+      if (mag > p.mag[p.weapon]) { p.mag[p.weapon] = mag; if (p.isLocal) sfx.shell(); }
+    }
+    if (this.time >= p.reloadUntil) {
+      p.mag[p.weapon] = W.mag;
+      p.reloadUntil = 0;
+    }
   }
 
   switchWeapon(p, id) {
@@ -736,7 +738,7 @@ export class Game {
   ownsDamage(target) { return target.isLocal || (target.isBot && target.owner === this.selfId); }
 
   applyHit(shooter, target, dmg, head, weapon) {
-    if (shooter.isLocal) { this.hud.hitmarker(head, target.hp - dmg <= 0 && this.match.phase === 'play'); sfx.hit(head); }
+    if (shooter.isLocal) { this.hud.hitmarker(head, false); sfx.hit(head); }
     if (this.ownsDamage(target)) this.damage(target, dmg, shooter.id, weapon, head, this.posOf(shooter));
     else if (this.net) this.net.send('hit', { t: target.id, a: shooter.id, d: dmg, h: head ? 1 : 0, w: weapon, p: this.posOf(shooter).map(r2) }, target.owner);
   }
@@ -747,7 +749,8 @@ export class Game {
     if (atk && atk !== target && !this.isEnemy(atk, target)) return;   // no friendly fire
     if (this.time < target.protectUntil && attackerId !== target.id) return;
     if (this.plant && this.plant.frozen) return;
-    if (this.plant && target.armour > 0 && weapon !== 'charge' && weapon !== 'fall') {
+    if (head) amount = target.hp;
+    else if (this.plant && target.armour > 0 && weapon !== 'charge' && weapon !== 'fall') {
       const ab = Math.min(target.armour, amount * PLANT.armourAbsorb);
       target.armour -= ab; amount -= ab;
     }
@@ -791,6 +794,8 @@ export class Game {
     }
     this.hud.addFeed(k ? k.name : null, k ? this.displayColor(k) : '#fff', v.name, this.displayColor(v), msg.w, !!msg.h);
     if (k && k.isLocal) {
+      // Only confirm a kill after the target's owner has applied armour and protection.
+      if (WEAPONS[msg.w]) this.hud.hitmarker(!!msg.h, true);
       sfx.kill();
       const cash = this.plant && v.team && k.team !== v.team && (this.plant.ph === 'live' || this.plant.ph === 'planted');
       this.hud.killPop(cash ? `+$${msg.w === 'knife' ? PLANT.knifeKill : PLANT.kill}` : `+${MATCH.scoreKill + (msg.h ? MATCH.scoreHeadshotBonus : 0)}`, !!msg.h);
@@ -896,17 +901,14 @@ export class Game {
     pr.fuse -= dt;
     const distance = ROCKET.speed * dt;
     const wall = this.world.raycast(...pr.pos, ...pr.dir, distance);
-    let impact = wall;
+    let impact = wall, direct = null;
+    const owner = this.players.get(pr.owner);
     // The firing peer resolves player impacts. Other peers render the flight and receive the detonation.
     if (pr.auth) {
-      const owner = this.players.get(pr.owner);
       for (const p of this.players.values()) {
         if (!p.alive || p.afk || p.id === pr.owner || (owner && !this.isEnemy(owner, p))) continue;
-        const { body, head } = this.hitboxes(p);
-        for (const bounds of [body, head]) {
-          const hit = rayBox(...pr.pos, ...pr.dir, ...bounds);
-          if (hit && hit.t <= distance && (!impact || hit.t < impact.t)) impact = hit;
-        }
+        const hit = tracePlayer(pr.pos, pr.dir, this.posOf(p), p.yaw, this.crouchOf(p));
+        if (hit && hit.t <= distance && (!impact || hit.t < impact.t)) { impact = hit; direct = p; }
       }
     }
     pr.pos = pr.pos.map((v, i) => v + pr.dir[i] * (impact ? impact.t : distance));
@@ -914,8 +916,14 @@ export class Game {
       pr.dead = true;
       if (pr.auth) {
         const normal = impact && impact === wall ? wall.normal : null;
-        this.explode(pr.pos, pr.owner, 'bazooka', normal);
-        if (this.net) this.net.send('boom', { id: pr.id, o: pr.owner, p: pr.pos, w: 'bazooka', n: normal });
+        // Direct damage follows the usual hit message. Exclude that player from splash on every peer.
+        if (direct && owner) {
+          const dmg = hitDamage(WEAPONS.bazooka, impact.part, impact.t);
+          this.applyHit(owner, direct, Math.round(dmg), impact.part === 'head', 'bazooka');
+        }
+        const directId = owner && direct ? direct.id : undefined;
+        this.explode(pr.pos, pr.owner, 'bazooka', normal, directId);
+        if (this.net) this.net.send('boom', { id: pr.id, o: pr.owner, p: pr.pos, w: 'bazooka', n: normal, directId });
       }
       return;
     }
@@ -998,7 +1006,7 @@ export class Game {
     if (pr.pos[1] < -20) pr.dead = true;
   }
 
-  explode(pos, ownerId, weapon = 'grenade', normal = null) {
+  explode(pos, ownerId, weapon = 'grenade', normal = null, directId) {
     const rocket = weapon === 'bazooka';
     const blast = rocket ? ROCKET : GRENADE;
     this.effects.explosion(pos, rocket, rocket ? normal : undefined);
@@ -1027,7 +1035,7 @@ export class Game {
       const push = 14 * k;
       p.ms.vel[0] += dir[0] / dl * push; p.ms.vel[1] += dir[1] / dl * push; p.ms.vel[2] += dir[2] / dl * push;
       p.ms.onGround = false;
-      this.damage(p, Math.round(dmg), ownerId, weapon, false, pos);
+      if (p.id !== directId) this.damage(p, Math.round(dmg), ownerId, weapon, false, pos);
     }
   }
 
@@ -1294,7 +1302,7 @@ export class Game {
         if (!owner || owner.owner !== from || !this._validRocketId(d.id, from) || !this._isVector(d.p)) return;
         if (d.n !== null && (!this._isVector(d.n) || Math.hypot(...d.n) > 1.01)) return;
         for (const pr of this.projectiles) if (pr.id === d.id) pr.dead = true;
-        this.explode(d.p, d.o, 'bazooka', d.n);
+        this.explode(d.p, d.o, 'bazooka', d.n, d.directId);
         return;
       }
       for (const pr of this.projectiles) if (pr.id === d.id) pr.dead = true;
@@ -1484,6 +1492,8 @@ export class Game {
   update(dtRaw) {
     const dt = Math.min(dtRaw, 0.1);
     this.time += dt;
+    // Finish reloads before processing fire input so a shot on the last frame consumes ammo.
+    for (const p of this.players.values()) if (p.reloadUntil && this.simulatedHere(p)) this._advanceReload(p);
     const inp = this.input;
     const L = this.local;
     const sens = (this.settings.sens || 1) * 0.0022 * (this.view.ads > 0.5 ? WEAPONS[L.weapon].adsFov * 0.85 : 1);
@@ -1584,18 +1594,9 @@ export class Game {
     }
     inp.pressed.clear();
 
-    // --- reload completion & utility timers for simulated players
+    // --- utility timers for simulated players
     for (const p of this.players.values()) {
       if (!this.simulatedHere(p)) continue;
-      if (p.reloadUntil && WEAPONS[p.reloadWeapon].shells && p.reloadWeapon === p.weapon) {
-        const W = WEAPONS[p.weapon], ins = Math.floor((this.time - p.reloadStart - W.reloadStart) / W.reload) + 1;
-        const m = Math.min(W.mag, p.reloadBase + Math.max(0, ins));
-        if (m > p.mag[p.weapon]) { p.mag[p.weapon] = m; if (p.isLocal) sfx.shell(); }
-      }
-      if (p.reloadUntil && this.time >= p.reloadUntil) {
-        if (p.reloadWeapon === p.weapon) p.mag[p.weapon] = WEAPONS[p.weapon].mag;
-        p.reloadUntil = 0;
-      }
       if (p.nades < GRENADE.max && !this.plant) { p.nadeT += dt; if (p.nadeT >= GRENADE.rechargeTime) { p.nadeT = 0; p.nades++; } }
       if (p.blinkCd > 0 && !p.blink) p.blinkCd = Math.max(0, p.blinkCd - dt);
       if (!p.isLocal) p.bloom = Math.max(0, p.bloom - dt * 0.1);

@@ -10,10 +10,10 @@ export const DIFFICULTIES = ['easy', 'medium', 'hard', 'legendary'];
 const DIFF = {
   // react: seconds before first shot · err: initial aim error · turn: rad/s · cone: fire when within
   // head: chance to aim for the head · spread: multiplier on weapon spread · pause: gaps between bursts
-  easy:      { snipe: 0.03, react: 0.85, err: 0.16, turn: 2.4, cone: 0.06, head: 0.05, view: 38, strafe: 0.45, nade: 0.03, spread: 3.2, burst: 0.35, pause: 0.7, decay: 1.2 },
-  medium:    { snipe: 0.018, react: 0.55, err: 0.1, turn: 3.6, cone: 0.05, head: 0.12, view: 52, strafe: 0.7, nade: 0.07, spread: 2.2, burst: 0.5, pause: 0.45, decay: 1.6 },
-  hard:      { snipe: 0.01, react: 0.34, err: 0.06, turn: 5.5, cone: 0.04, head: 0.28, view: 68, strafe: 0.9, nade: 0.12, spread: 1.5, burst: 0.8, pause: 0.25, decay: 2.2 },
-  legendary: { snipe: 0.005, react: 0.2, err: 0.035, turn: 9, cone: 0.035, head: 0.5, view: 85, strafe: 1, nade: 0.2, spread: 1.0, burst: 1.5, pause: 0.12, decay: 3 },
+  easy:      { snipe: 0.03, react: 0.85, err: 0.16, turn: 2.4, cone: 0.06, head: 0.02, view: 38, strafe: 0.45, nade: 0.03, spread: 3.2, burst: 0.35, pause: 0.7, decay: 1.2 },
+  medium:    { snipe: 0.018, react: 0.55, err: 0.1, turn: 3.6, cone: 0.05, head: 0.06, view: 52, strafe: 0.7, nade: 0.07, spread: 2.2, burst: 0.5, pause: 0.45, decay: 1.6 },
+  hard:      { snipe: 0.01, react: 0.34, err: 0.06, turn: 5.5, cone: 0.04, head: 0.16, view: 68, strafe: 0.9, nade: 0.12, spread: 1.5, burst: 0.8, pause: 0.25, decay: 2.2 },
+  legendary: { snipe: 0.005, react: 0.2, err: 0.035, turn: 9, cone: 0.035, head: 0.32, view: 85, strafe: 1, nade: 0.2, spread: 1.0, burst: 1.5, pause: 0.12, decay: 3 },
 };
 DIFF.normal = DIFF.medium;
 

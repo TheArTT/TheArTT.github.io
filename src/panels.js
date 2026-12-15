@@ -1,5 +1,5 @@
 // HTML for the in-game panels: loadout picker (FFA/TDM/CTF) and buy menu (plant mode).
-import { WEAPONS, PRIMARIES, SECONDARIES } from './config.js';
+import { WEAPONS, PRIMARIES, SECONDARIES, reloadDuration } from './config.js';
 import { ICONS } from './hud.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,13 +9,19 @@ export const ITEM_ICONS = { armour: ARMOUR, kit: KIT, nade: ICONS.grenade };
 
 export const LOADOUT_KEYS = [...PRIMARIES, ...SECONDARIES];
 
+export function weaponStats(id) {
+  const w = WEAPONS[id];
+  const damage = w.pellets ? `${w.damage}×${w.pellets}` : w.damage;
+  return `${damage} DMG · ${+reloadDuration(w).toFixed(2)}s`;
+}
+
 let closeKey = 'B';
 export function setPanelKey(k) { closeKey = k; }
 export function loadoutHtml(lo, pending, immediate) {
   const cur = pending || lo;
   const item = (w, i) => {
     const slot = PRIMARIES.includes(w) ? 'primary' : 'secondary';
-    return `<div class="gp-item${cur[slot] === w ? ' gp-on' : ''}" data-i="${i}">${ICONS[w]}<b>${esc(WEAPONS[w].name)}</b><span>${slot === 'primary' ? 'PRIMARY' : 'SIDEARM'}</span></div>`;
+    return `<div class="gp-item${cur[slot] === w ? ' gp-on' : ''}" data-i="${i}">${ICONS[w]}<b>${esc(WEAPONS[w].name)}</b><span>${weaponStats(w)}</span></div>`;
   };
   return `<div class="gp-head"><h3>LOADOUT</h3><span class="mono">${pending && !immediate ? 'APPLIES ON NEXT SPAWN' : 'CLICK TO EQUIP'}</span></div>
     <div class="gp-sec">PRIMARY</div><div class="gp-grid">${PRIMARIES.map((w, i) => item(w, i)).join('')}</div>

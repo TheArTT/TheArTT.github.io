@@ -9,7 +9,8 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
 
 - **Movement:** bunny hopping, air strafing, double jump, slides, jump pads
 - **Fall damage** applies on every map. Drops up to 5 m are safe. Each additional meter costs about 10 HP. A late double jump or Blink can break a fall, and jump pads cushion landings.
-- **Weapons:** VX-9 rifle (auto, red-dot sight, spray pattern), LR-7 Longbolt sniper (bolt-action, scoped; a scoped headshot kills), K-12 sidearm and the Arc Knife (one hit kills). Includes bullet holes, headshots, and animated reloads, bolt cycling and slashes
+- **Weapons** include six primaries, three sidearms and the Arc Knife. The loadout shows close-range torso damage and full reload time. The Breacher-8 lists damage per pellet and loads one shell at a time.
+- **Hit zones** scale direct damage to 100% for the torso, 85% for legs, 75% for arms, 65% for hands and 60% for feet. Any gun headshot kills in one hit, even through armour. This includes single pellets and direct rocket hits. Splash damage cannot headshot. Spawn protection and friendly-fire rules still apply.
 - **Utility:** frag grenades (with knockback) and a blink disc you throw and then teleport to
 - **Maps** (original layouts, built from classic arena-design principles):
   - **Maple Court:** two houses facing each other across a cul-de-sac, with staggered trucks, side yards and backyards for flanking, and trampolines up to the roofs.
@@ -18,6 +19,7 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
   - **Drill Hall:** a compact, mirrored indoor warehouse for 1v1 and 2v2. Plywood and drywall can be shot through; concrete and steel stop bullets.
   - **Glasshouse:** a botanical arena with nursery sheds, lily ponds, service yards, and a raised conservatory deck accessible by stairs and jump pads.
   - **Switchyard:** a freight yard with staggered railcars, an elevated crossing reached by stairs or jump pads, and two loading sites for Plant & Defuse.
+  - **Jungle Falls** is an extra large 168 × 148 m island map. Climb to the waterfall lookout, cross the rope bridge to the sun temple, or follow the beach to the fishing docks. Health and blink pickups line the trails. All four modes are supported.
 - **Modes:**
   - **Free For All:** first to 20 kills.
   - **Team Deathmatch:** first team to 40 kills.
@@ -183,6 +185,8 @@ Add `?local=1` to the URL to test multiplayer between tabs of the same browser w
 When replacing a playable character GLB, regenerate its compressed copy with `gzip -n -9c model.glb > model.glb.gz`. Update the revision in [character-models.js](src/character-models.js) to the first eight characters from `sha256sum model.glb.gz` so browsers fetch the new asset. Keep the original GLB for browsers without gzip decompression support.
 
 ### Tests
+
+Run `node test/damage.mjs` to check hit zones, damage, shot timing and reloads for all nine guns without a browser.
 
 `test/` has 51 headless-browser scripts (Puppeteer). They open several game clients in one browser over the local transport and check real behaviour: joining, mode rules, rounds and the plant economy, host migration (close the host and check the match continues), map integrity, combat, movement and frame-time performance. Start the dev server, then run any script:
 

@@ -35,9 +35,8 @@ function renderPortraits() {
   camera.lookAt(0, 0.95, 0);
 
   try {
-    for (const { id, name, accent } of CHARACTERS) {
-      const avatar = new Avatar(accent, name, id);
-      avatar.tag.visible = false;
+    for (const { id, accent } of CHARACTERS) {
+      const avatar = new Avatar(accent, id);
       if (avatar.gunPivot) avatar.gunPivot.visible = false;
       scene.add(avatar.root);
       try {

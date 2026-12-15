@@ -388,7 +388,7 @@ export class Game {
     if (p.avatar) {
       const vis = p.avatar.root.visible;
       p.avatar.dispose(this.scene);
-      p.avatar = new Avatar(this.displayColor(p), p.name, this.avatarCharacter(p));
+      p.avatar = new Avatar(this.displayColor(p), this.avatarCharacter(p));
       p.avatar.root.visible = vis;
       this.scene.add(p.avatar.root);
     }
@@ -427,7 +427,7 @@ export class Game {
       avatar: null,
     };
     if (!isLocal) {
-      p.avatar = new Avatar(this.displayColor(p), name, this.avatarCharacter(p));
+      p.avatar = new Avatar(this.displayColor(p), this.avatarCharacter(p));
       p.avatar.root.visible = false;
       this.scene.add(p.avatar.root);
     }
@@ -1197,7 +1197,6 @@ export class Game {
         if (this.isHost && this.teams) this._balanceTeams();
       } else if (p.name !== d.n) {
         p.name = d.n;
-        p.avatar.setName(d.n, this.displayColor(p));
       }
       p.lastSeen = now();
     });

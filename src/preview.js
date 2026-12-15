@@ -42,8 +42,7 @@ export class MenuPreview {
     this.bots = [];
     const spots = this.map.spawns.filter((_, i) => i % 3 === 0).slice(0, 5).map(s => [s[0], s[1], s[2], Math.random() * 6]);
     spots.forEach(([x, y, z, yaw], i) => {
-      const a = new Avatar(COLORS[(i + 1) % COLORS.length], ['Sprocket', 'Rivet', 'Nova', 'Bolt', 'Pixel'][i]);
-      a.tag.visible = false;
+      const a = new Avatar(COLORS[(i + 1) % COLORS.length]);
       scene.add(a.root);
       this.bots.push({ a, pos: [x, y, z], yaw, ph: Math.random() * 6 });
     });

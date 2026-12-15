@@ -6,13 +6,10 @@ import { loadCharacterModels } from '../src/character-models.js';
 import { GUNS } from '../src/config.js';
 import { CHARACTERS, getCharacter } from '../src/characters.js';
 
-// Use the shipped GLBs and stub only browser I/O and name tag drawing.
+// Use the shipped GLBs and stub browser I/O.
 globalThis.document = {
   baseURI: new URL('../', import.meta.url).href,
-  createElement: () => ({ getContext: () => ({
-    measureText: () => ({ width: 50 }),
-    transform() {}, beginPath() {}, rect() {}, fill() {}, fillRect() {}, fillText() {},
-  }) }),
+  createElement: () => ({ getContext: () => ({ transform() {}, fillRect() {}, fillText() {} }) }),
 };
 globalThis.ProgressEvent = class {};
 globalThis.fetch = async request => new Response(await readFile(new URL(request.url)));
@@ -24,8 +21,9 @@ assert.equal(getCharacter('soldier').id, 'scout');
 const scene = new Scene();
 const idle = { pos: [1, 0, 2], yaw: 0, pitch: 0, vel: [0, 0, 0], alive: true, weapon: 'rifle' };
 for (const { id } of CHARACTERS) {
-  const avatar = new Avatar('#ffffff', id, id);
+  const avatar = new Avatar('#ffffff', id);
   scene.add(avatar.root);
+  assert.equal(avatar.root.children.some(child => child.isSprite), false);
   function pose(state, frames = 30) {
     for (let i = 0; i < frames; i++) avatar.update(1 / 60, { ...idle, ...state });
     avatar.root.updateMatrixWorld(true);
@@ -98,7 +96,7 @@ for (const { id } of CHARACTERS) {
   pose({ alive: false }, 100);
   assert.ok(!avatar.root.visible);
   pose({});
-  assert.ok(avatar.root.visible && avatar.tag.visible && avatar.rifle.visible);
+  assert.ok(avatar.root.visible && avatar.rifle.visible);
   assert.equal(avatar.body.rotation.x, 0);
   avatar.dispose(scene);
   assert.equal(scene.children.length, 0);

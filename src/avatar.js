@@ -28,25 +28,10 @@ function box(parent, w, h, d, m, x = 0, y = 0, z = 0) {
 function group(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
 const lerp = (a, b, k) => a + (b - a) * k;
 
-export function makeNameTag(text, color) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-  const g = c.getContext('2d');
-  g.font = '700 30px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const w = Math.min(240, g.measureText(text).width + 28);
-  g.fillStyle = 'rgba(10,14,24,0.55)';
-  g.beginPath(); g.roundRect ? g.roundRect(128 - w / 2, 12, w, 40, 10) : g.rect(128 - w / 2, 12, w, 40); g.fill();
-  g.fillStyle = color; g.fillRect(128 - w / 2, 12, 5, 40);
-  g.fillStyle = '#fff'; g.fillText(text, 128 + 3, 33);
-  const tex = new THREE.CanvasTexture(c);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: true, transparent: true }));
-  s.scale.set(1.5, 0.375, 1);
-  return s;
-}
-
 const POSE_KEYS = ['hipY', 'lean', 'side', 'twist', 'thL', 'thR', 'knL', 'knR', 'thLz', 'thRz'];
 
 export class Avatar {
-  constructor(color, name, characterId) {
+  constructor(color, characterId) {
     const character = getCharacter(characterId);
     this.character = character.id;
     this.color = color;
@@ -188,9 +173,6 @@ export class Avatar {
     this.knife = group(this.gunPivot);
     this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0.02, -0.56); this.gunPivot.add(this.muzzle);
 
-    this.tag = makeNameTag(name, color);
-    this.tag.position.y = 2.2;
-    this.root.add(this.tag);
 
     // collapse ~45 boxes into one mesh per animated part (big draw-call saving)
     bakeVertexColors(this.root, VC_MAT, o => o.material.emissiveIntensity > 0 || o.material.metalness > 0.5);
@@ -240,12 +222,6 @@ export class Avatar {
     this.dead = false; this.deathT = 0; this.weapon = 'rifle';
   }
 
-  setName(name, color) {
-    this.root.remove(this.tag);
-    this.tag.material.map.dispose(); this.tag.material.dispose();
-    this.tag = makeNameTag(name, color); this.tag.position.y = 2.2; this.root.add(this.tag);
-  }
-
   shoot() { this.kick = 1; }
   melee() { this.meleeT = 0.32; }
 
@@ -259,11 +235,10 @@ export class Avatar {
       const e = k * k;
       this.body.rotation.x = this.fallDir * e * 1.45;
       this.body.position.y = -e * 0.15;
-      this.tag.visible = false;
       this.root.visible = this.deathT < 1.6;
       return;
     }
-    if (this.dead) { this.dead = false; this.draw = this.ads = this.reloadPose = this.kick = this.meleeT = 0; this.body.rotation.set(0, 0, 0); this.body.position.y = 0; this.tag.visible = true; }
+    if (this.dead) { this.dead = false; this.draw = this.ads = this.reloadPose = this.kick = this.meleeT = 0; this.body.rotation.set(0, 0, 0); this.body.position.y = 0; }
     this.root.visible = true;
     this.root.position.set(st.pos[0], st.pos[1], st.pos[2]);
     this.root.rotation.y = st.yaw;
@@ -394,7 +369,6 @@ export class Avatar {
       this.reloadPose = 0;
       this.head.rotation.z = 0;
     }
-    this.tag.position.y = 2.15 - (0.9 - P.hipY);
   }
 
   muzzleWorld(out = new THREE.Vector3()) {
@@ -404,7 +378,6 @@ export class Avatar {
 
   dispose(scene) {
     scene.remove(this.root);
-    this.tag.material.map.dispose(); this.tag.material.dispose();
     this.skeleton?.dispose();
     this.knife.clear();
     this.pistol.clear(); this.hcannon.clear();

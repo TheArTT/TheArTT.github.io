@@ -12,6 +12,8 @@ export const ICONS = {
   smg: '<svg viewBox="0 0 56 26"><path d="M2 8h8V5h6v3h20l2-2h8v3h8v4h-8l-2 2h-6l-1 10h-6l1-10h-4l-3 6h-6l2-6H16v2h-4v-2H2z"/></svg>',
   shotgun: '<svg viewBox="0 0 84 20"><path d="M1 6h50v-2h30v4H51v2h22v4H51l-2 1H34l-3 5h-6l2-5H19l-4 3H3l2-4H1z"/></svg>',
   hcannon: '<svg viewBox="0 0 44 30"><path d="M2 3h38v9H22l-3 15h-9l3-15H8v2H5v-2H2z"/></svg>',
+  atlas: '<svg viewBox="0 0 84 26"><path d="M2 5h16l4 4h13V5h14v4h21V7h12v5H64v4H47v9H29v-9h-5l-4 7h-7l3-9H2z"/></svg>',
+  wasp: '<svg viewBox="0 0 44 30"><path d="M3 5h11V3h8v2h20v7H23l-4 17H9l4-16H3z"/></svg>',
   knife: '<svg viewBox="0 0 48 20"><path d="M2 8h14v5H2zM16 6h3v9h-3zM19 8h18c5 0 9 2 9 2s-5 3-12 3H19z"/></svg>',
   grenade: '<svg viewBox="0 0 32 32"><circle cx="15" cy="19" r="10"/><path d="M12 6h8v5h-8zM20 7l6-3 1 2-6 3z"/></svg>',
   blink: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="16" rx="13" ry="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="3.5"/><path d="M16 1l4 6h-8zM16 31l-4-6h8z"/></svg>',

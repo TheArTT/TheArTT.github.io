@@ -89,14 +89,27 @@ export const WEAPONS = {
     mag: 7, reload: 1.55, spreadHip: 0.014, spreadAds: 0.0015, bloomPerShot: 0.024, bloomMax: 0.05,
     recoilPitch: 0.032, recoilYaw: 0.006, adsFov: 0.82, moveSpread: 0.03, airSpread: 0.06, speedMul: 0.97,
   },
+  atlas: {
+    id: 'atlas', name: 'Atlas LMG', kind: 'primary', auto: true,
+    interval: 0.105, damage: 21, headMul: 1.55, falloffStart: 24, falloffEnd: 52, minDamage: 14,
+    mag: 60, reload: 3.2, spreadHip: 0.027, spreadAds: 0.006, bloomPerShot: 0.0015, bloomMax: 0.018,
+    recoilPitch: 0.0052, recoilYaw: 0.0019, adsFov: 0.76, moveSpread: 0.039, airSpread: 0.064, speedMul: 0.85,
+    pattern: true, patternScale: 1.2, sprayReset: 0.37,
+  },
+  wasp: {
+    id: 'wasp', name: 'Wasp Auto', kind: 'secondary', auto: true,
+    interval: 0.088, damage: 15, headMul: 1.45, falloffStart: 10, falloffEnd: 28, minDamage: 8,
+    mag: 18, reload: 1.35, spreadHip: 0.025, spreadAds: 0.008, bloomPerShot: 0.0024, bloomMax: 0.028,
+    recoilPitch: 0.0048, recoilYaw: 0.002, adsFov: 0.88, moveSpread: 0.022, airSpread: 0.043,
+  },
   knife: {
     id: 'knife', name: 'Arc Knife', kind: 'melee', melee: true, auto: false, interval: 0.5, mag: 0, reload: 0,
     spreadHip: 0, spreadAds: 0, bloomPerShot: 0, bloomMax: 0, recoilPitch: 0, recoilYaw: 0, adsFov: 1, moveSpread: 0, airSpread: 0,
   },
 };
 
-export const PRIMARIES = ['rifle', 'smg', 'shotgun', 'sniper', 'bazooka'];
-export const SECONDARIES = ['pistol', 'hcannon'];
+export const PRIMARIES = ['rifle', 'smg', 'shotgun', 'sniper', 'bazooka', 'atlas'];
+export const SECONDARIES = ['pistol', 'hcannon', 'wasp'];
 export const GUNS = [...PRIMARIES, ...SECONDARIES];
 export const DEFAULT_LOADOUT = { primary: 'rifle', secondary: 'pistol' };
 
@@ -135,7 +148,7 @@ export const PLANT = {
   startMoney: 800, maxMoney: 9000, win: 3000, lossBase: 1900, lossStep: 500, lossMax: 2900,
   kill: 250, knifeKill: 600, plantBonus: 300, defuseBonus: 300, plantTeamBonus: 600,
   armourAbsorb: 0.5,
-  prices: { rifle: 2700, smg: 1300, shotgun: 1500, sniper: 4200, bazooka: 4800, hcannon: 700, armour: 650, nade: 300, kit: 400 },
+  prices: { rifle: 2700, smg: 1300, shotgun: 1500, sniper: 4200, bazooka: 4800, hcannon: 700, atlas: 3400, wasp: 500, armour: 650, nade: 300, kit: 400 },
   maxNades: 2,
 };
 

@@ -95,12 +95,13 @@ function arm(parent, P, hand, elbow) {
 }
 
 // ------------------------------------------------------------------ rifle
-function buildRifle(P) {
+function buildRifle(P, atlas = false) {
   const g = new THREE.Group();
   vx9Body(g, P);
   // Layer the surfaces nearest the camera.
   roundedBox(g, 0.079, 0.072, 0.018, P.poly, 0, 0.032, 0.102, 0.004);
-  vx9Badge(roundedBox(g, 0.066, 0.062, 0.006, P.metal, 0, 0.032, 0.111, 0.0015));
+  const badge = roundedBox(g, 0.066, 0.062, 0.006, P.metal, 0, 0.032, 0.111, 0.0015);
+  if (!atlas) vx9Badge(badge);
   roundedBox(g, 0.043, 0.004, 0.107, P.dark, 0, 0.067, 0.253, 0.001);
   for (let i = 0; i < 10; i++) {
     for (const sign of [-1, 1]) {
@@ -136,9 +137,17 @@ function buildRifle(P) {
   box(g, 0.04, 0.036, 0.002, P.lens, 0, 0.121, -0.04);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 6, 6), P.dot); dot.position.set(0, 0.121, -0.041); g.add(dot);
   box(g, 0.039, 0.003, 0.045, P.accent, 0, 0.15, -0.05);
-  // magazine (curved)
   const mag = new THREE.Group(); g.add(mag);
-  vx9Inset(mag, P);
+  if (atlas) {
+    const ochre = M('atlasOchre', '#b48f4b');
+    roundedBox(g, 0.091, 0.08, 0.31, ochre, 0, 0.026, -0.29, 0.008);
+    box(g, 0.045, 0.028, 0.12, P.dark, 0, 0.098, -0.26);
+    for (let i = 0; i < 5; i++) {
+      for (const side of [-1, 1]) box(g, 0.003, 0.019, 0.02, P.dark, side * 0.046, 0.036, -0.39 + 0.04 * i);
+    }
+    roundedBox(mag, 0.12, 0.13, 0.14, P.poly, 0, -0.083, -0.13, 0.012);
+    box(mag, 0.124, 0.014, 0.14, ochre, 0, -0.128, -0.13);
+  } else vx9Inset(mag, P);
   roundedBox(g, 0.044, 0.11, 0.05, P.rubber, 0, -0.09, 0.06, 0.008);// pistol grip
   box(g, 0.008, 0.006, 0.07, P.metal, 0, -0.062, -0.01);             // trigger guard
   box(g, 0.006, 0.024, 0.008, P.metal, 0, -0.05, 0.0, -0.2);         // trigger
@@ -238,9 +247,16 @@ function buildSniper(P) {
 }
 
 // ------------------------------------------------------------------ sidearms
-function buildSidearm(P, heavy) {
+function buildSidearm(P, heavy, wasp = false) {
   const g = new THREE.Group();
   const { slide, mag } = sidearm(g, heavy);
+  if (wasp) {
+    const teal = M('waspTeal', '#35aeab');
+    roundedBox(slide, 0.053, 0.019, 0.15, teal, 0, 0.064, -0.091, 0.004);
+    box(slide, 0.042, 0.009, 0.027, P.dark, 0, 0.075, -0.035);
+    roundedBox(mag, 0.046, 0.052, 0.048, P.poly, 0, -0.145, 0.035, 0.004);
+    box(mag, 0.049, 0.01, 0.052, teal, 0, -0.171, 0.035);
+  }
   const muzzle = new THREE.Object3D();
   muzzle.position.set(0, heavy ? .04 : .035, heavy ? -.24 : -.19);
   g.add(muzzle);
@@ -519,7 +535,7 @@ export class ViewModel {
     const P = palette(accent);
     this.accent = accent;
     this.holder = new THREE.Group(); this.scene.add(this.holder);
-    this.models = { rifle: buildRifle(P), sniper: buildSniper(P), pistol: buildSidearm(P, false), knife: buildKnife(P), smg: buildSmg(P), shotgun: buildShotgun(P), hcannon: buildSidearm(P, true), bazooka: buildBazooka(P) };
+    this.models = { rifle: buildRifle(P), sniper: buildSniper(P), pistol: buildSidearm(P, false), knife: buildKnife(P), smg: buildSmg(P), shotgun: buildShotgun(P), hcannon: buildSidearm(P, true), bazooka: buildBazooka(P), atlas: buildRifle(P, true), wasp: buildSidearm(P, false, true) };
     for (const k in this.models) {
       const m = this.models[k];
       m.sleeves = [];
@@ -598,12 +614,12 @@ export class ViewModel {
   fire(weapon) {
     if (this.action === 'inspect') { this.action = null; this._resetParts(); }
     // [up kick, back kick, pitch kick, flash time]
-    const K = { bazooka: [0.95, 3.1, 19, 0.12], pistol: [0.25, 0.9, 6, 0.045], hcannon: [0.55, 1.5, 13, 0.06], sniper: [0.4, 1.6, 9, 0.06], shotgun: [0.5, 2.0, 11, 0.07], smg: [0.08, 0.5, 1.8, 0.04], rifle: [0.12, 0.7, 2.6, 0.045] }[weapon] || [0.12, 0.7, 2.6, 0.045];
+    const K = { bazooka: [0.95, 3.1, 19, 0.12], pistol: [0.25, 0.9, 6, 0.045], hcannon: [0.55, 1.5, 13, 0.06], sniper: [0.4, 1.6, 9, 0.06], shotgun: [0.5, 2.0, 11, 0.07], smg: [0.08, 0.5, 1.8, 0.04], rifle: [0.12, 0.7, 2.6, 0.045], atlas: [0.2, 1.0, 3.7, 0.055], wasp: [0.15, 0.66, 3.8, 0.04] }[weapon] || [0.12, 0.7, 2.6, 0.045];
     const adsK = 1 - this.ads * 0.55;
     this.posSpring.kick((Math.random() - 0.5) * 0.06 * adsK, K[0] * adsK, K[1] * adsK);
     this.rotSpring.kick(K[2] * adsK, (Math.random() - 0.5) * 1.2 * adsK, (Math.random() - 0.5) * (weapon === 'hcannon' ? 4 : 1.6) * adsK);
-    this.flashT = K[3]; this.flashSize = weapon === 'bazooka' ? 0.38 : weapon === 'shotgun' || weapon === 'hcannon' ? 0.2 : weapon === 'smg' ? 0.12 : weapon === 'rifle' ? 0.16 : 0.11;
-    if (weapon === 'pistol' || weapon === 'hcannon') this.slideKick = 0.06;
+    this.flashT = K[3]; this.flashSize = weapon === 'bazooka' ? 0.38 : weapon === 'shotgun' || weapon === 'hcannon' ? 0.2 : weapon === 'smg' ? 0.12 : weapon === 'atlas' ? 0.18 : weapon === 'rifle' ? 0.16 : 0.11;
+    if (this.models[weapon]?.slide) this.slideKick = 0.06;
     if (weapon !== 'sniper' && weapon !== 'shotgun') this._ejectShell();
   }
   pump(dur) { if (this.current === 'shotgun') this._start('pump', dur); }
@@ -800,7 +816,7 @@ export class ViewModel {
     pos.z -= 0.034 * tilt + 0.018 * weight * dip;
     rot(0.045 * bounce - 0.065 * sweep, 0.22 * dip, -tilt * (motion.roll + 0.68) + weight * (0.12 * sweep + 0.05 * bounce));
     m.left.rotation.set(0.08 * dip, -0.12 * dip, 0.18 * dip - 0.08 * sweep);
-    if (id === 'rifle' || id === 'smg') {
+    if (id === 'rifle' || id === 'smg' || id === 'atlas') {
       const smg = id === 'smg';
       pos.y -= tilt * 0.035; pos.x -= tilt * 0.02; rot(tilt * 0.12, tilt * 0.18, tilt * (smg ? 0.6 : 0.45));
       this._magSwap(m, k, motion, smg ? 0.28 : 0.32, smg ? [0.07, 0.18] : [0.095, 0.31]);
@@ -826,7 +842,7 @@ export class ViewModel {
       m.bolt.rotation.z = open * 1.15; m.bolt.position.z = m.boltHome.z + back * 0.09;
       this._magSwap(m, k, motion, 0.27, [0.07, 0.33]);
       rot(back * 0.03, 0, open * 0.06);
-    } else if (id === 'pistol' || id === 'hcannon') {
+    } else if (m.slide) {
       const heavy = id === 'hcannon';
       pos.y -= tilt * 0.02; rot(tilt * 0.25, tilt * 0.12, tilt * (heavy ? 0.5 : 0.35));
       // wrist flick to drop the mag

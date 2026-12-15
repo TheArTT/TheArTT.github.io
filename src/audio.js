@@ -1,4 +1,6 @@
 // Tiny synthesized sound kit (WebAudio) — no audio files needed.
+import { WEAPONS } from './config.js';
+
 let ctx = null, master = null, noiseBuf = null;
 let volume = 0.6;
 
@@ -80,7 +82,14 @@ export const sfx = {
       tone(d, t, 0.22, 140, 35, 0.95, 'triangle');
       return;
     }
-    if (weapon === 'smg') {
+    if (weapon === 'atlas') {
+      noiseBurst(d, t, 0.19, 1100, 0.65, 0.95);
+      noiseBurst(d, t, 0.06, 3900, 1.1, 0.32);
+      tone(d, t, 0.14, 135, 40, 0.76, 'triangle');
+    } else if (weapon === 'wasp') {
+      noiseBurst(d, t, 0.07, 2700, 0.85, 0.68);
+      tone(d, t, 0.065, 295, 95, 0.42, 'triangle');
+    } else if (weapon === 'smg') {
       noiseBurst(d, t, 0.1, 1900, 0.8, 0.7);
       noiseBurst(d, t, 0.06, 5000, 1.0, 0.3);
       tone(d, t, 0.08, 220, 70, 0.5, 'triangle');
@@ -97,7 +106,7 @@ export const sfx = {
   reload(pos, weapon = 'rifle') {
     const d = spatial(pos, 20); if (!d) return; const t = ctx.currentTime;
     if (weapon === 'shotgun') { noiseBurst(d, t, 0.05, 2200, 3, 0.3); return; }
-    const dur = { rifle: 1.85, smg: 1.6, sniper: 2.2, bazooka: 2.45, pistol: 1.15, hcannon: 1.55 }[weapon] || 1.5;
+    const dur = WEAPONS[weapon]?.reload || 1.5;
     noiseBurst(d, t + dur * 0.18, 0.05, 3000, 3, 0.4);            // mag out
     noiseBurst(d, t + dur * 0.62, 0.06, 2500, 3, 0.5);            // mag in
     tone(d, t + dur * 0.64, 0.03, 700, 500, 0.12, 'square');

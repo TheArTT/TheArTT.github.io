@@ -13,6 +13,7 @@ const BUY = [
   { id: 'rifle', kind: 'gun' }, { id: 'smg', kind: 'gun' }, { id: 'shotgun', kind: 'gun' }, { id: 'sniper', kind: 'gun' },
   { id: 'hcannon', kind: 'gun' }, { id: 'armour', name: 'ARMOUR' }, { id: 'nade', name: 'FRAG' }, { id: 'kit', name: 'DEFUSE KIT' },
   { id: 'bazooka', kind: 'gun' },
+  { id: 'atlas', kind: 'gun' }, { id: 'wasp', kind: 'gun' },
 ];
 
 function signTexture(letter, color) {

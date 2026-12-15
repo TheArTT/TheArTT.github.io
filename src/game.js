@@ -1511,7 +1511,7 @@ export class Game {
     }
     if (this.panelOpen === 'buy' && (!this.plant || this.plant.ph !== 'buy')) this.setPanel(null);
     if (this.panelOpen) {
-      for (let i = 1; i <= 8; i++) if (pressed.has('Digit' + i)) { this._panelPick(i - 1); pressed.delete('Digit' + i); }
+      for (let i = 1; i <= 9; i++) if (pressed.has('Digit' + i)) { this._panelPick(i - 1); pressed.delete('Digit' + i); }
 
     }
     if (pressed.has('KeyX') && this.plant && L.alive) this.plant.drop(L);

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { buildTerrorist } from './terrorist.js';
 import { arcKnife } from './arc-knife.js';
+import { GUNS, WEAPONS } from './config.js';
 import { reloadMotion } from './reload-motion.js';
 import { vx9Body, vx9Inset } from './vx9.js';
 import { longboltBody } from './longbolt.js';
@@ -170,6 +171,16 @@ export class Avatar {
     box(this.shotgun, 0.06, 0.05, 0.18, plate, 0, -0.035, -0.42);
     box(this.shotgun, 0.05, 0.14, 0.07, dark, 0, -0.1, -0.02);
     this.hcannon = group(this.gunPivot);
+    this.atlas = group(this.gunPivot);
+    const ochre = mat('#b48f4b');
+    box(this.atlas, 0.1, 0.1, 0.37, ochre, 0, 0.035, -0.28);
+    box(this.atlas, 0.11, 0.15, 0.14, dark, 0, -0.08, -0.17);
+    box(this.atlas, 0.042, 0.04, 0.29, dark, 0, 0.03, -0.56);
+    box(this.atlas, 0.065, 0.067, 0.18, plate, 0, 0.015, 0.05);
+    this.wasp = group(this.gunPivot);
+    const teal = mat('#35aeab');
+    box(this.wasp, 0.071, 0.064, 0.25, teal, 0, 0.029, -0.24);
+    box(this.wasp, 0.046, 0.158, 0.061, dark, 0, -0.048, -0.15);
     this.knife = group(this.gunPivot);
     this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0.02, -0.56); this.gunPivot.add(this.muzzle);
 
@@ -297,13 +308,14 @@ export class Avatar {
     if (st.weapon !== this.weapon) {
       this.weapon = st.weapon;
       if (st.weapon === 'hcannon') this.muzzle.position.set(0, .028, -.435);
-      else if (st.weapon === 'pistol') this.muzzle.position.set(0, .023, -.385);
+      else if (st.weapon === 'pistol' || st.weapon === 'wasp') this.muzzle.position.set(0, .023, -.385);
+      else if (st.weapon === 'atlas') this.muzzle.position.set(0, .03, -.71);
       else this.muzzle.position.set(0, .02, -.56);
       this.draw = 1;
       this.reloadPose = 0;
       if (this.kick === 1) this.draw = 0;
     }
-    for (const w of ['rifle', 'pistol', 'sniper', 'smg', 'shotgun', 'hcannon', 'bazooka']) this[w].visible = st.weapon === w && !(this.meleeT > 0);
+    for (const w of GUNS) this[w].visible = st.weapon === w && !(this.meleeT > 0);
     this.knife.visible = st.weapon === 'knife' || this.meleeT > 0;
     this.kick *= Math.exp(-16 * dt);
     const aim = st.pitch - P.lean; // keep the gun on the aim line, compensating torso lean
@@ -326,7 +338,7 @@ export class Avatar {
       const strideBob = st.airborne || st.sliding ? 0 : Math.sin(ph * 2) * amp * (1 - this.ads);
       const tuck = this.draw * 0.52;
       const lift = this.ads * 0.10 + crouch * 0.035 + strideBob * 0.012;
-      const recoil = this.kick * (st.weapon === 'pistol' || st.weapon === 'hcannon' ? 0.24 : 0.13);
+      const recoil = this.kick * (WEAPONS[st.weapon]?.kind === 'secondary' ? 0.24 : 0.13);
       const roll = this.draw * 0.24 - crouch * 0.06;
       this.gunPivot.rotation.set(aim + recoil - tuck, 0, roll);
       this.gunPivot.position.y = 0.3 + lift - tuck * 0.1;

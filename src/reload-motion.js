@@ -4,6 +4,8 @@ import { WEAPONS } from './config.js';
 // Normalized animation beats shared by the first-person and character rigs.
 const profiles = {
   rifle:   { reach: 0.14, low: 0.42, lift: 0.64, finish: 0.79, weight: 1, roll: 0.58 },
+  atlas:   { reach: 0.16, low: 0.44, lift: 0.65, finish: 0.81, weight: 1.4, roll: 0.62 },
+  wasp:    { reach: 0.12, low: 0.36, lift: 0.62, finish: 0.81, weight: 0.72, roll: 0.48 },
   smg:     { reach: 0.11, low: 0.36, lift: 0.59, finish: 0.76, weight: 0.8, roll: 0.76 },
   sniper:  { reach: 0.24, low: 0.47, lift: 0.66, finish: 0.85, weight: 1.2, roll: 0.53 },
   pistol:  { reach: 0.12, low: 0.34, lift: 0.61, finish: 0.82, weight: 0.65, roll: 0.46 },

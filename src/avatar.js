@@ -143,7 +143,7 @@ export class Avatar {
       }
       this.arms.push({ sh, el });
     }
-    if (character.id === 'terrorist') {
+    if (!this.importedModel && character.id === 'terrorist') {
       buildTerrorist(this, {
         suit, kit, cloth, trim, plate, dark, joint,
         amber: mat('#ff980e'), glint: mat('#fff4ab'),

@@ -31,7 +31,8 @@ for (const { id } of CHARACTERS) {
     avatar.root.updateMatrixWorld(true);
   }
   pose({});
-  if (id === 'scout') {
+  assert.ok(avatar.importedModel, id);
+  {
     const samples = new Map();
     avatar.root.traverse(mesh => {
       if (!mesh.isSkinnedMesh) return;

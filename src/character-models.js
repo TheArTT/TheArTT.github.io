@@ -4,8 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MODEL_FILES = {
   scout: 'Scout-HD.glb',
+  terrorist: 'CinderPro.glb',
 };
-const TARGET_HEIGHT = 1.9;
 
 let models = null;
 let loading = null;
@@ -56,14 +56,13 @@ function jointFor({ x, y, z }) {
   return y < 1.01 ? 0 : 1;
 }
 
-function skinGeometry(geometry, id) {
+function skinScout(geometry) {
   const position = geometry.attributes.position;
   const joints = new Uint16Array(position.count * 4);
   const weights = new Float32Array(position.count * 4);
   const point = new THREE.Vector3();
   const bounds = new THREE.Box3();
-  const pieces = id === 'scout' ? islands(geometry) : [geometry.index.array];
-  for (const piece of pieces) {
+  for (const piece of islands(geometry)) {
     bounds.makeEmpty();
     for (const i of piece) bounds.expandByPoint(point.fromBufferAttribute(position, i));
     const joint = jointFor(bounds.getCenter(point));
@@ -76,18 +75,64 @@ function skinGeometry(geometry, id) {
   geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4));
 }
 
+// CinderPro uses one rigid influence per vertex. After turning the model
+// toward -Z, its left limbs line up with the negative-X avatar joints.
+const CINDER_JOINTS = {
+  Hips: 0, Spine: 1, Chest: 1, Neck: 1, Head: 2,
+  ThighL: 3, ShinL: 4, FootL: 4, ThighR: 5, ShinR: 6, FootR: 6,
+  UpperArmL: 7, ForearmL: 8, HandL: 8, UpperArmR: 9, ForearmR: 10, HandR: 10,
+};
+
+function retargetCinder(geometry, skeleton) {
+  const { position, normal, skinIndex } = geometry.attributes;
+  const joints = skeleton.bones.map(bone => CINDER_JOINTS[bone.name]);
+  // Straighten the splayed arms into the avatar's vertical bind pose.
+  const v = new THREE.Vector3();
+  const axis = new THREE.Vector3(0, 0, 1);
+  for (let i = 0; i < position.count; i++) {
+    const joint = joints[skinIndex.getX(i)];
+    skinIndex.setXYZW(i, joint, 0, 0, 0);
+    if (joint < 7) continue;
+    const side = joint < 9 ? -1 : 1;
+    const angle = -side * 0.51;
+    v.fromBufferAttribute(position, i);
+    v.x -= side * 0.22;
+    v.y -= 1.41;
+    v.applyAxisAngle(axis, angle);
+    position.setXYZ(i, v.x + side * 0.29, v.y + 1.4, v.z);
+    v.fromBufferAttribute(normal, i).applyAxisAngle(axis, angle);
+    normal.setXYZ(i, v.x, v.y, v.z);
+  }
+}
+
 function prepareModel(gltf, id) {
   const source = gltf.scene;
   source.updateMatrixWorld(true);
   const buckets = new Map();
+  const finishes = new Map();
   source.traverse(object => {
     if (!object.isMesh || !object.geometry || !object.material) return;
-    const material = Array.isArray(object.material) ? object.material[0] : object.material;
+    let material = Array.isArray(object.material) ? object.material[0] : object.material;
     const geometry = object.geometry.clone();
     geometry.applyMatrix4(object.matrixWorld);
     geometry.rotateY(Math.PI);
     geometry.deleteAttribute('uv');
-    skinGeometry(geometry, id);
+    if (id === 'terrorist') {
+      retargetCinder(geometry, object.skeleton);
+      // Batch the 23 solid colors by finish while retaining visor highlights.
+      const colors = new Float32Array(geometry.attributes.position.count * 3);
+      for (let i = 0; i < colors.length; i += 3) material.color.toArray(colors, i);
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      if (!finishes.has(material.roughness)) {
+        const finish = material.clone();
+        finish.color.set(0xffffff);
+        finish.vertexColors = true;
+        finishes.set(material.roughness, finish);
+      }
+      material = finishes.get(material.roughness);
+    } else {
+      skinScout(geometry);
+    }
     const attributes = Object.keys(geometry.attributes).sort().join(',');
     const key = `${material.uuid}|${attributes}|${geometry.index ? 'indexed' : 'unindexed'}`;
     if (!buckets.has(key)) buckets.set(key, { material, geometries: [] });

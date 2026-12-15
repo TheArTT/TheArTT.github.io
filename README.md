@@ -29,7 +29,7 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
   - Teammates' death spots are marked.
   - Press **M** for the full-screen map.
 - **Bots:** 0–9 bots at Easy, Medium, Hard or Legendary. They pathfind, strafe, jump, throw grenades and knife you up close (see [Bot AI](#bot-ai))
-- **Multiplayer:** Choose Public Relay or connect to a self-hosted Private Relay. Create a room and share the link (see [How multiplayer works](#how-multiplayer-works))
+- **Multiplayer:** Choose Public Relay or connect to a self-hosted Private Relay. Create a room and share the link. See [How multiplayer works](#how-multiplayer-works) and the [Private Relay setup guide](#private-relay).
 - **Characters:** preview and choose Hopper, Rivet, Glitch, or Moss before spawning. The choice changes your appearance and carries over to your next match.
 
 ## How multiplayer works
@@ -53,53 +53,76 @@ flowchart LR
 
 ### Private Relay
 
-Select **Online room → Private Relay**, enter the server IP or domain and port, then create or join a room. **Copy invite link** shares the address and room code. Each player connects directly to the Python relay via WebSocket. A player’s browser hosts the game and another player takes over if the host leaves. Anyone with access to the relay and the room code can join.
+Use **Public Relay** in the game to play without setting up a server. With **Private Relay**, every player connects to your Python relay by IP address or domain. A player's browser hosts the match and another player takes over if the host leaves. Anyone who can reach the relay and knows the room code can join.
 
-On the VPS, install Python 3.10+ and run these commands from the repository directory. Replace the certificate paths with your own.
+#### 1. Install the relay on your server
+
+Install Python 3.10+ with venv support. Run the following commands from the Hoptown repository on your VPS.
 
 ```sh
+git pull
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python room_server.py --host 0.0.0.0 --port 8765 \
-  --origin https://theartt.github.io \
-  --cert /path/to/fullchain.pem --key /path/to/privkey.pem
 ```
 
-Allow inbound TCP on port 8765. Open `https://play.example.com:8765/healthz` with your own hostname or IP to check connectivity and browser trust. The GitHub Pages game automatically uses WSS for bare addresses.
+Open inbound TCP port **8765** in your server firewall and cloud firewall, if present. If the server is behind a router, forward port 8765 to it. `0.0.0.0` is the listen address. Players enter the server's reachable IP or domain.
 
-- For a domain, enter `play.example.com:8765` and use a trusted certificate covering that domain.
-- For an IP, enter `203.0.113.10:8765` with your actual IP. The trusted certificate must include that IP as an IP subject alternative name. To use both addresses on one listener, the certificate must cover both.
-- With a TLS reverse proxy, forward WebSocket upgrades and the query string to the relay on `127.0.0.1:8765`. Omit the certificate flags on the Python process and enter the public proxy URL, such as `wss://play.example.com/rooms`.
+#### 2. Get a trusted TLS certificate
 
-#### Free certificates from Let's Encrypt
+GitHub Pages uses HTTPS, so players need a secure WebSocket (`wss://`) with a trusted certificate for the exact IP or domain they enter. Use an existing certificate or get one free from Let's Encrypt. For Certbot's standalone mode, allow inbound TCP port **80** and make sure no other service is listening on it during issuance and renewal.
 
-Run Certbot on the VPS that controls the address. With `--standalone`, allow inbound TCP port 80 and leave it available for Certbot to validate the address and renew the certificate. For a domain, point its DNS to your VPS first.
-
-For the public IP `188.213.198.193`, use [Certbot 5.3 or later](https://github.com/certbot/certbot/blob/main/certbot/CHANGELOG.md). Let's Encrypt IP certificates last about six days.
-
-```sh
-sudo certbot certonly --standalone --preferred-profile shortlived \
-  --ip-address 188.213.198.193 --cert-name hoptown-ip
-```
-
-For a domain, use the following command and replace the example hostname.
+For a **domain**, point its DNS to your server and replace `play.example.com` with that domain.
 
 ```sh
 sudo certbot certonly --standalone -d play.example.com --cert-name hoptown-domain
 ```
 
-Pass Certbot's live PEM paths to Python. This example uses the IP certificate. For a domain, use `hoptown-domain` in both paths and enter the domain in the game.
+For a **public IP address**, replace `YOUR_PUBLIC_IP` with the server's actual IP. Use [Certbot 5.3 or later](https://github.com/certbot/certbot/blob/main/certbot/CHANGELOG.md). If Certbot reports `unrecognized arguments: --ip-address`, check `certbot --version`. If you installed a newer version through Snap alongside the system version, use `sudo /snap/bin/certbot`.
 
 ```sh
-.venv/bin/python room_server.py --host 0.0.0.0 --port 8765 \
-  --origin https://theartt.github.io \
-  --cert /etc/letsencrypt/live/hoptown-ip/fullchain.pem \
-  --key /etc/letsencrypt/live/hoptown-ip/privkey.pem
+sudo certbot certonly --standalone --preferred-profile shortlived \
+  --ip-address YOUR_PUBLIC_IP --cert-name hoptown-ip
 ```
 
-Give the relay service account read access to these files and traversal access to their parent directories. Keep the private key restricted to the service account and administrators. Enable your Certbot installation's automatic renewal and check it with `sudo certbot renew --dry-run`. The relay checks the live files every minute and uses renewed certificates for new connections while current matches continue.
+Let's Encrypt IP certificates last about six days. Enable Certbot's automatic renewal and test it with `sudo certbot renew --dry-run` using the same Certbot installation.
 
-For local HTTP testing, run `.venv/bin/python room_server.py --host 127.0.0.1` and use `ws://127.0.0.1:8765`. For controlled TLS testing, `--temporary-cert HOSTNAME_OR_IP` uses OpenSSL to generate a seven-day certificate. Each client needs to trust the printed CA file. Restarting generates a new CA. Remove temporary trust after testing.
+#### 3. Start the server and join a room
+
+Set `CERT_NAME` to the name used with Certbot. For an existing certificate, use the paths to its full chain and private key.
+
+```sh
+CERT_NAME=hoptown-domain
+.venv/bin/python room_server.py --host 0.0.0.0 --port 8765 \
+  --origin https://theartt.github.io \
+  --cert "/etc/letsencrypt/live/$CERT_NAME/fullchain.pem" \
+  --key "/etc/letsencrypt/live/$CERT_NAME/privkey.pem"
+```
+
+Give the relay service account read access to both PEM files and traversal access to their parent directories. Keep the private key restricted to the service account and administrators. The relay checks the live files every minute and uses renewed certificates for new connections while current matches continue. If you host the game on a different website, set `--origin` to that site's origin, including its scheme and any non-default port.
+
+1. From a player's browser, open `https://play.example.com:8765/healthz` with the actual address. It should show **Hoptown room relay is reachable.**
+2. In [Hoptown](https://theartt.github.io/), select **Online room → Private Relay**, enter `wss://play.example.com:8765` or `wss://YOUR_PUBLIC_IP:8765`, and click **Create Room**.
+3. Press **Esc** and use **Copy Invite Link**. Friends open the link and click **Join Room**, or enter the same relay address and room code manually.
+
+#### Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| `invalid Connection header: keep-alive` | A request arrived without a WebSocket upgrade. Use `/healthz` for a normal browser visit, and the in-game controls to connect over WebSocket. If you use a reverse proxy and the game still fails, check that it forwards WebSocket upgrades and the room query string. |
+| `/healthz` times out or refuses the connection | Check that the relay is running, listening on the expected port, and reachable through your firewalls and port forwarding. On Linux, run `ss -ltn 'sport = :8765'` on the relay server to confirm the listener. |
+| The browser reports a certificate error | Check expiry, the full certificate chain, and whether the certificate covers the IP or domain you entered. |
+| `/healthz` works but the game can't connect | Check that the game uses `wss://` and that the site's origin exactly matches `--origin`. In Firefox, check the WebSocket request in **Developer Tools → Network → WS**. A successful upgrade returns **101 Switching Protocols**. |
+
+#### Local testing and reverse proxies
+
+For a relay on the same machine as the browser, serve the game with `npm run serve` and run the command below in a second terminal. Open `http://127.0.0.1:8123` and enter `ws://127.0.0.1:8765` under **Private Relay**. For controlled TLS testing, `--temporary-cert HOSTNAME_OR_IP` uses OpenSSL to generate a seven-day certificate. Each client needs to trust the printed CA file. Restarting generates a new CA. Remove temporary trust after testing.
+
+```sh
+.venv/bin/python room_server.py --host 127.0.0.1 --port 8765 \
+  --origin http://127.0.0.1:8123
+```
+
+When a reverse proxy handles public TLS, run the Python relay on `127.0.0.1:8765` without `--cert` and `--key`. Set `--origin` to the game's public origin. Forward WebSocket upgrades and the query string to the relay, and enter the proxy's public URL, such as `wss://play.example.com/rooms`. Route `/healthz` to the relay as well if you want to check it through the proxy.
 
 ## Bot AI
 

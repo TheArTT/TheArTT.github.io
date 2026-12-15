@@ -80,7 +80,6 @@ let selMode = store.get('mode', 'ffa'); if (!MODES[selMode]) selMode = 'ffa';
 const mapOk = (map, mode) => mode !== 'plant' || PLANT_MAPS.includes(map);
 if (!mapOk(selMap, selMode)) selMap = PLANT_MAPS[0];
 $('map-sel').innerHTML = MAP_LIST.map(m => `<button type="button" class="mapbtn" data-map="${m.id}"><b>${m.name}</b><small>${m.size}</small></button>`).join('');
-$('pause-map-seg').classList.add('seg2');
 $('pause-map-seg').innerHTML = MAP_LIST.map(m => `<button type="button" data-map="${m.id}">${m.name}</button>`).join('');
 let pMap = selMap, pMode = selMode;
 // ---- match rules (time / score / respawn), remembered per mode
@@ -391,6 +390,7 @@ function leaveToMenu(msg = '') {
   resetChat();
   try { if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); } catch { }
   clearInterval(pauseTimer);
+  $('pause-map').replaceChildren();
   if (document.pointerLockElement) document.exitPointerLock();
   $('pause').style.display = 'none'; $('hud').style.display = 'none'; $('menu').style.display = 'block';
   preview.setMap(selMap);
@@ -522,6 +522,8 @@ document.addEventListener('pointerlockchange', () => {
     diffIdx = Math.max(0, DIFFICULTIES.indexOf(game.difficulty)); paintSeg();
     $('pause')._painted = false;
     renderPause();
+    $('pause').scrollTop = 0;
+    $('resume').focus({ preventScroll: true });
     clearInterval(pauseTimer); pauseTimer = setInterval(renderPause, 1000);
   } 
   if (document.pointerLockElement === canvas) clearInterval(pauseTimer);
@@ -534,11 +536,12 @@ const escHtml = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 function renderPause() {
   if (!game || $('pause').style.display !== 'flex') return;
   const online = !!game.net, host = game.isHost;
-  $('pause-mode').textContent = online ? `ONLINE ROOM · ${game.roomCode}` : 'OFFLINE';
+  $('pause-mode').textContent = online ? `ROOM ${game.roomCode} · ${host ? 'HOST' : 'GUEST'}` : 'SOLO MATCH';
   $('pause-mode').classList.toggle('on', online);
-  $('pause-room').textContent = online
-    ? (host ? 'You are the host. You manage bots and players.' : 'The host manages bots and players.')
-    : `Solo ${MODES[game.mode].name.toLowerCase()} on ${game.map.info.name} vs ${game.botCount} bot${game.botCount === 1 ? '' : 's'}. The match keeps running while paused.`;
+  $('pause-map-name').textContent = game.map.info.name;
+  $('pause-game-mode').textContent = MODES[game.mode].name;
+  const map = $('pause-map');
+  if (map.firstChild !== game.minimap.img) map.replaceChildren(game.minimap.img);
   $('pause-online').style.display = online ? '' : 'none';
   $('pause-bots-row').style.display = host ? '' : 'none';
   $('pause-match').style.display = host ? '' : 'none';
@@ -566,8 +569,8 @@ function renderPause() {
       <span class="ping">${r.me ? '' : (r.ping ? r.ping + 'ms' : '…')}${r.relay ? ' · relay' : ''}</span>
       ${host && !r.me ? `<button class="mini" data-act="${r.afk ? 'return' : 'afk'}" data-id="${r.id}">${r.afk ? 'RETURN' : 'AFK BOX'}</button><button class="mini red" data-act="kick" data-id="${r.id}">KICK</button>` : ''}
     </div>`).join('');
-    $('plist-hint').textContent = host
-      ? 'AFK BOX moves a player to a sealed glass room above the map. They can press ENTER to come back.'
+    $('plist-hint').textContent = host && rows.length > 1
+      ? 'Players in the AFK box can press Enter to return.'
       : (rows.length < 2 ? 'Nobody else here yet. Copy the invite link above.' : '');
   }
 }
@@ -647,7 +650,7 @@ function applyKeyLabels() {
 
 const gameKeys = new Set(['Space', 'Tab', ...DIGITS, 'Enter']);
 document.addEventListener('keydown', (e) => {
-  if (!game || game.chatOpen || rebinding) return;
+  if (!game || game.chatOpen || rebinding || $('pause').style.display === 'flex') return;
   if (e.code === 'Escape' && game.panelOpen) { e.preventDefault(); game.setPanel(null); return; }
   if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock();
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;

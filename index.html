@@ -6,7 +6,7 @@
 <title>Hoptown — fast browser FPS</title>
 <meta name="description" content="Hoptown: a fast-movement browser arena shooter. Bunny hop, slide, blink and frag your friends.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%233ec1ff%27/%3E%3Cpath d=%27M8 24V8h4v6h8V8h4v16h-4v-6h-8v6z%27 fill=%27%2306202b%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=pause-1">
+<link rel="stylesheet" href="style.css?v=match-hud-1">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -155,9 +155,8 @@
   <div id="flagbar" style="display:none"></div>
   <div id="plantbar" style="display:none"></div>
   <div id="actbar" style="display:none"><span id="act-label"></span><i id="act-fill"></i></div>
-  <div id="money" style="display:none"></div>
-  <div id="minimap"><canvas id="mm"></canvas><span class="mm-key">M</span></div>
-  <div id="bigmap"><div class="bm-card"><div class="bm-head"><b>MAP</b><span class="mono">TEAMMATES · SPOTTED ENEMIES · DEATHS · FLAGS</span><span class="mono">M TO CLOSE</span></div><canvas id="bm"></canvas>
+  <div id="minimap"><canvas id="mm"></canvas><div class="mm-caption"><span>Minimap</span><kbd>M</kbd></div></div>
+  <div id="bigmap"><div class="bm-card"><header class="hud-overlay-head"><h2 id="bm-title">Map</h2><span class="hud-overlay-hint"><kbd>M</kbd> Close</span></header><canvas id="bm"></canvas>
     <div class="bm-legend mono"><span><i class="lg you"></i>YOU</span><span><i class="lg ally"></i>TEAMMATE</span><span><i class="lg enemy"></i>SPOTTED ENEMY (1s)</span><span><i class="lg dead">✕</i>TEAMMATE DIED</span><span><i class="lg flag"></i>FLAG</span></div></div></div>
   <div id="killfeed"></div>
   <section id="room-chat" aria-label="Room chat" hidden>
@@ -176,20 +175,25 @@
   <div id="killpop"></div>
   <div id="centerbig"></div>
 
-  <div id="streak"><span class="flame"></span><div><small>STREAK</small><b id="streak-n">0</b></div></div>
+  <div class="hud-bottom">
+    <div class="hud-vitals-stack">
+      <div class="hud-vitals-meta">
+        <div id="streak"><span class="flame"></span><div><small>STREAK</small><b id="streak-n">0</b></div></div>
+        <div id="money" style="display:none"></div>
+      </div>
+      <div id="vitals">
+        <div class="hp-row"><span class="plus" aria-hidden="true">+</span><b id="hp-num">100</b><span class="spd"><b id="speed">0.0</b> m/s</span></div>
+        <div id="hp-bar"><div id="hp-fill"></div><div class="ticks"></div></div>
+        <div id="armour-row" style="display:none"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l12 5v8c0 8-5 13-12 15C9 28 4 23 4 15V7z"/></svg><b id="ar-num">0</b><div id="ar-bar"><div id="ar-fill"></div></div></div>
+      </div>
+    </div>
 
-  <div id="vitals">
-    <div class="hp-row"><span class="plus">+</span><b id="hp-num">100</b><span class="spd"><b id="speed">0.0</b> m/s</span></div>
-    <div id="hp-bar"><div id="hp-fill"></div><div class="ticks"></div></div>
-    <div id="armour-row" style="display:none"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l12 5v8c0 8-5 13-12 15C9 28 4 23 4 15V7z"/></svg><b id="ar-num">0</b><div id="ar-bar"><div id="ar-fill"></div></div></div>
-  </div>
+    <div id="abilities"></div>
 
-  <div id="abilities"></div>
-
-  <div id="weapon">
-    <div id="slots"></div>
-    <div id="wpn-name"></div>
-    <div id="ammo"></div>
+    <div id="weapon">
+      <div id="slots"></div>
+      <div class="weapon-readout"><div id="wpn-name"></div><div id="ammo"></div></div>
+    </div>
   </div>
 
 
@@ -198,8 +202,8 @@
   <div id="panel" class="gpanel" style="display:none"></div>
   <div id="scoreboard">
     <div class="sb-card">
-      <h2 id="sb-title"></h2>
-      <table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>K</th><th>D</th><th>Best streak</th><th>Rounds</th><th></th></tr></thead><tbody id="sb-body"></tbody></table>
+      <header class="hud-overlay-head"><h2 id="sb-title"></h2></header>
+      <div class="sb-table"><table><thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col" title="Kills">K</th><th scope="col" title="Deaths">D</th><th scope="col">Best streak</th><th scope="col">Rounds</th><th scope="col">Ping</th></tr></thead><tbody id="sb-body"></tbody></table></div>
       <p id="sb-footer"></p>
     </div>
   </div>
@@ -257,6 +261,6 @@
 </div>
 
 <noscript>Hoptown needs JavaScript and WebGL.</noscript>
-<script type="module" src="dist/game.js?v=no-name-tags-1"></script>
+<script type="module" src="dist/game.js?v=match-hud-1"></script>
 </body>
 </html>

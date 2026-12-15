@@ -1,4 +1,5 @@
 // DOM heads-up display.
+import { WEAPONS } from './config.js';
 import { TEAMS } from './modes.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,9 +35,9 @@ export class Hud {
       ['melee', 'V', 'knife', 'KNIFE', 'One-hit melee'],
     ].map(([id, key, icon, name, sub]) => `
       <div class="ab" id="ab-${id}">
-        <div class="ab-ring"></div>
+        <div class="ab-progress"></div>
         <div class="ab-icon">${ICONS[icon]}</div>
-        <div class="ab-key">${key}</div>
+        <kbd class="ab-key">${key}</kbd>
         <div class="ab-text"><b>${name}</b><span id="ab-${id}-sub">${sub}</span></div>
         <div class="ab-pips" id="ab-${id}-pips"></div>
       </div>`).join('');
@@ -72,7 +73,7 @@ export class Hud {
   key(id) { return (this.keys && this.keys[id]) || ({ use: 'F', buy: 'B', drop: 'X', reload: 'R', blink: 'Q', grenade: 'G', quickknife: 'V', help: 'H', map: 'M', scores: 'TAB', back2: 'ENTER', jump: 'SPACE', crouch: 'SHIFT', left: 'A', right: 'D', primary: '1', sidearm: '2', knife: '3' }[id]); }
   kb(id) { return `<kbd>${esc(this.key(id))}</kbd>`; }
   setKeys(labels) {
-    this.keys = labels; this.dropKey = this.key('drop');
+    this.keys = labels;
     const ab = { nade: 'grenade', blink: 'blink', melee: 'quickknife' };
     for (const [el, act] of Object.entries(ab)) { const k = document.querySelector(`#ab-${el} .ab-key`); if (k) k.textContent = this.key(act); }
     this._slots = null;
@@ -94,9 +95,11 @@ export class Hud {
     const key = list.join(',') + (charge ? '+c' : '');
     if (this._slots === key) return;
     this._slots = key; this.slotList = list;
-    const slotKey = (w) => w === 'knife' ? 3 : ['pistol', 'hcannon'].includes(w) ? 2 : 1;
-    $('slots').innerHTML = list.map((w) => `<div class="slot" id="slot-${w}"><i>${slotKey(w)}</i>${ICONS[w]}</div>`).join('')
-      + (charge ? `<div class="slot charge" title="You carry the charge"><i>${this.dropKey || 'X'} DROP</i>${ICONS.charge}</div>` : '');
+    $('slots').innerHTML = list.map((id) => {
+      const { name, kind } = WEAPONS[id];
+      const action = kind === 'secondary' ? 'sidearm' : kind === 'melee' ? 'knife' : 'primary';
+      return `<div class="slot" id="slot-${id}">${this.kb(action)}${ICONS[id]}<span>${esc(name)}</span></div>`;
+    }).join('') + (charge ? `<div class="slot charge">${this.kb('drop')}${ICONS.charge}<span>Drop charge</span></div>` : '');
     for (const k in this._cache) if (k.startsWith('slot-')) delete this._cache[k];
   }
 
@@ -153,11 +156,11 @@ export class Hud {
     const b = $('ab-blink');
     this._cls(b, 'ready', a.blink === 'ready'); this._cls(b, 'active', a.blink === 'active'); this._cls(b, 'empty', a.blink === 'cooldown');
     this._set('ab-blink', '--p', (a.blink === 'cooldown' ? Math.round(a.blinkPct * 100) : 0) + '%');
-    const bk = this.key('blink');
-    this._set('ab-blink-sub', 'text', a.blink === 'active' ? `${bk} again: WARP!` : a.blink === 'cooldown' ? `cooldown ${Math.ceil(a.blinkCd)}s` : a.blinkReserve ? `2 ready · ${bk} to throw` : `throw · ${bk} again warps`);
+    this._set('ab-blink-sub', 'text', a.blink === 'active' ? 'Press again to warp' : a.blink === 'cooldown' ? `Cooldown ${Math.ceil(a.blinkCd)}s` : a.blinkReserve ? '2 charges ready' : 'Ready to throw');
     // knife
     const m = $('ab-melee');
     this._cls(m, 'ready', a.knifeReady); this._cls(m, 'empty', !a.knifeReady);
+    this._set('ab-melee-sub', 'text', a.knifeReady ? 'Ready' : 'Recovering');
   }
 
   setScope(on, cycling) {

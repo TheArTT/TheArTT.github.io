@@ -22,6 +22,7 @@ export class Minimap {
 
   // Cache each visited level so returning to it does not redraw the geometry.
   rebuild() {
+    $('bm-title').textContent = this.g.map.info.name;
     this.deaths = []; this.spotted.clear();
     this.levels = new Map();
     this._setLevel(0);
@@ -44,19 +45,18 @@ export class Minimap {
     const c = document.createElement('canvas');
     c.width = Math.ceil((maxX - minX) * SCALE); c.height = Math.ceil((maxZ - minZ) * SCALE);
     const g = c.getContext('2d');
-    const desert = this.g.mapId === 'sunstone';
-    g.fillStyle = desert ? '#ead9b4' : this.g.mapId === 'drill' ? '#dcdcd8' : '#dfe6d2'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#202a33'; g.fillRect(0, 0, c.width, c.height);
     const sorted = boxes.filter(b => b.tag !== 'invisible').sort((a, b) => a.max[1] - b.max[1]);
     for (const b of sorted) {
       const h = b.max[1] - base;
       if (h < 0.2) continue;
       const x = (b.min[0] - minX) * SCALE, y = (b.min[2] - minZ) * SCALE;
       const w = (b.max[0] - b.min[0]) * SCALE, d = (b.max[2] - b.min[2]) * SCALE;
-      g.fillStyle = h < 1.4 ? '#a9a497' : h < 3 ? '#6d6a61' : h < 4.6 ? '#3c3a35' : '#1e1d1a';
+      g.fillStyle = h < 1.4 ? '#34424e' : h < 3 ? '#485866' : h < 4.6 ? '#627484' : '#8093a2';
       g.fillRect(x, y, Math.max(1, w), Math.max(1, d));
     }
     // grid for readability
-    g.strokeStyle = 'rgba(0,0,0,0.06)'; g.lineWidth = 1;
+    g.strokeStyle = 'rgba(237,242,244,0.09)'; g.lineWidth = 1;
     for (let x = 0; x < c.width; x += 10 * SCALE) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, c.height); g.stroke(); }
     for (let y = 0; y < c.height; y += 10 * SCALE) { g.beginPath(); g.moveTo(0, y); g.lineTo(c.width, y); g.stroke(); }
     this.img = c;
@@ -120,7 +120,7 @@ export class Minimap {
       if (!g.isEnemy(L, o)) out.push({ kind: 'ally', x: p[0], z: p[2], yaw: o.yaw, color: g.displayColor(o) });
       else if ((this.spotted.get(o.id) || 0) > g.time) out.push({ kind: 'enemy', x: p[0], z: p[2], color: g.teams && o.team ? g.displayColor(o) : '#ff3b30', fade: Math.min(1, (this.spotted.get(o.id) - g.time) / 0.4) });
     }
-    for (const d of this.deaths) out.push({ kind: 'dead', x: d.pos[0], z: d.pos[2], color: d.team ? TEAMS[g.teamFaction(d.team)].color : '#111' });
+    for (const d of this.deaths) out.push({ kind: 'dead', x: d.pos[0], z: d.pos[2], color: d.team ? TEAMS[g.teamFaction(d.team)].color : '#edf2f4' });
     if (g.flags) for (const t of ['A', 'B']) { const f = g.flags[t]; out.push({ kind: 'flag', x: f.pos[0], z: f.pos[2], color: TEAMS[t].color, state: f.state }); }
     if (g.plant && g.map.plant) {
       const P = g.plant;
@@ -176,7 +176,7 @@ export class Minimap {
 
   _selfArrow(c, px, py, rot, s = 1) {
     c.save(); c.translate(px, py); c.rotate(rot);
-    c.fillStyle = '#ffd60a'; c.strokeStyle = '#111'; c.lineWidth = 2.5 * s;
+    c.fillStyle = '#ffb35c'; c.strokeStyle = '#10161c'; c.lineWidth = 2.5 * s;
     c.beginPath(); c.moveTo(0, -9 * s); c.lineTo(7 * s, 7 * s); c.lineTo(0, 3 * s); c.lineTo(-7 * s, 7 * s); c.closePath(); c.fill(); c.stroke();
     c.restore();
   }
@@ -200,9 +200,9 @@ export class Minimap {
     c.drawImage(this.img, (B.minX - me[0]) * ppm, (B.minZ - me[2]) * ppm, this.img.width / SCALE * ppm, this.img.height / SCALE * ppm);
     for (const m of this._markers()) this._drawMarker(c, m, (m.x - me[0]) * ppm, (m.z - me[2]) * ppm, 1, rot);
     c.restore();
-    // ring of "north" for orientation
+    // North indicator rotates with the map.
     c.save(); c.translate(w / 2, h / 2); c.rotate(rot);
-    c.fillStyle = '#111'; c.font = '700 10px Space Mono, monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#edf2f4'; c.font = '700 10px Space Mono, monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText('N', 0, -(h / 2) + 9);
     c.restore();
     this._selfArrow(c, w / 2, h / 2, 0);

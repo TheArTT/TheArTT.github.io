@@ -22,6 +22,7 @@ export const PLAYER = {
 
 export const MOVE = {
   gravity: 19,
+  parachuteSpeed: 3.5,  // maximum descent speed while deployed
   groundSpeed: 7.6,
   crouchSpeed: 3.6,
   adsSpeedMul: 0.72,

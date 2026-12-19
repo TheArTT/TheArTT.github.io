@@ -6,7 +6,7 @@
 <title>Hoptown — fast browser FPS</title>
 <meta name="description" content="Hoptown: a fast-movement browser arena shooter. Bunny hop, slide, blink and frag your friends.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%233ec1ff%27/%3E%3Cpath d=%27M8 24V8h4v6h8V8h4v16h-4v-6h-8v6z%27 fill=%27%2306202b%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=jungle-falls-1">
+<link rel="stylesheet" href="style.css?v=parachute-1">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -140,6 +140,7 @@
     <h4>HOW TO PLAY <span>H to hide</span></h4>
     <ul>
       <li><kbd>Space</kbd> jump · tap again in air = <b>double jump</b> · hold to <b>bunny hop</b></li>
+      <li>Hold <kbd>E</kbd> while falling to open the <b>parachute</b>. Release to close.</li>
       <li><kbd>Shift</kbd> while running = <b>slide</b> (speed boost). Jump out of a slide to keep it</li>
       <li><kbd>A</kbd>/<kbd>D</kbd> + mouse turn in the air = <b>air strafe</b> for more speed</li>
       <li><kbd>G</kbd> <b>Frag grenade</b> · 2 charges, refills over time · blast knocks you back</li>
@@ -178,6 +179,10 @@
   <div class="hud-bottom">
     <div class="hud-vitals-stack">
       <div class="hud-vitals-meta">
+        <div id="parachute" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11a10 10 0 0 1 20 0H2zm5 0c0-5 3-10 5-10s5 5 5 10M2 11l9 9m11-9-9 9m-6-9 4 9m6-9-4 9M10 21h4"/></svg>
+          <span>Parachute open</span>
+        </div>
         <div id="streak"><span class="flame"></span><div><small>STREAK</small><b id="streak-n">0</b></div></div>
         <div id="money" style="display:none"></div>
       </div>
@@ -261,6 +266,6 @@
 </div>
 
 <noscript>Hoptown needs JavaScript and WebGL.</noscript>
-<script type="module" src="dist/game.js?v=jungle-falls-hit-zones-1"></script>
+<script type="module" src="dist/game.js?v=parachute-1"></script>
 </body>
 </html>

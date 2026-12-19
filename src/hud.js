@@ -72,7 +72,7 @@ export class Hud {
   }
   show(v) { this.el.style.display = v ? 'block' : 'none'; }
   // current key labels per action (from the player's keybinds)
-  key(id) { return (this.keys && this.keys[id]) || ({ use: 'F', buy: 'B', drop: 'X', reload: 'R', blink: 'Q', grenade: 'G', quickknife: 'V', help: 'H', map: 'M', scores: 'TAB', back2: 'ENTER', jump: 'SPACE', crouch: 'SHIFT', left: 'A', right: 'D', primary: '1', sidearm: '2', knife: '3' }[id]); }
+  key(id) { return (this.keys && this.keys[id]) || ({ use: 'F', buy: 'B', drop: 'X', reload: 'R', blink: 'Q', grenade: 'G', quickknife: 'V', help: 'H', map: 'M', scores: 'TAB', back2: 'ENTER', jump: 'SPACE', parachute: 'E', crouch: 'SHIFT', left: 'A', right: 'D', primary: '1', sidearm: '2', knife: '3' }[id]); }
   kb(id) { return `<kbd>${esc(this.key(id))}</kbd>`; }
   setKeys(labels) {
     this.keys = labels;
@@ -82,6 +82,7 @@ export class Hud {
     const kb = (id) => this.kb(id);
     $('help').innerHTML = `<h4>HOW TO PLAY <span>${esc(this.key('help'))} to hide</span></h4><ul>
       <li>${kb('jump')} jump · tap again in air = <b>double jump</b> · hold to <b>bunny hop</b></li>
+      <li>Hold ${kb('parachute')} while falling to open the <b>parachute</b>. Release to close.</li>
       <li>${kb('crouch')} while running = <b>slide</b> (speed boost). Jump out of a slide to keep it</li>
       <li>${kb('left')}/${kb('right')} + mouse turn in the air = <b>air strafe</b> for more speed</li>
       <li>${kb('grenade')} <b>Frag grenade</b> · blast knocks you back</li>
@@ -148,6 +149,7 @@ export class Hud {
   }
 
   setAbilities(a) {
+    $('parachute').toggleAttribute('hidden', !a.parachuting);
     // grenades
     const n = $('ab-nade');
     this._cls(n, 'ready', a.nades > 0); this._cls(n, 'empty', a.nades === 0);

@@ -2,7 +2,8 @@ import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
 import { World } from '../src/physics.js';
 import { makeMoveState, emptyInput, stepMovement, fallDamage } from '../src/movement.js';
-import { SIM_DT } from '../src/config.js';
+import { SIM_DT, MOVE } from '../src/config.js';
+import { loadBinds, buildMap } from '../src/keybinds.js';
 
 const world = new World();
 world.add([-50, -1, -50], [50, 0, 50]);
@@ -27,6 +28,28 @@ assert.ok(jump.onGround);
 assert.equal(drop(5), 0);
 assert.equal(drop(18, 2), 0);
 assert.ok(drop(15) >= 100);
+// A held parachute arrests a fast fall, can be released and redeployed, and
+// must close on the landing step even with the key still down.
+const falling = makeMoveState([0, 20, 0]);
+falling.vel[1] = -20;
+const held = { ...emptyInput(), parachute: true };
+stepMovement(falling, held, SIM_DT, world);
+assert.ok(falling.parachuting);
+assert.equal(falling.vel[1], -MOVE.parachuteSpeed);
+stepMovement(falling, emptyInput(), SIM_DT, world);
+assert.ok(!falling.parachuting && falling.vel[1] < -MOVE.parachuteSpeed);
+for (let i = 0; i < 800 && !falling.onGround; i++) stepMovement(falling, held, SIM_DT, world);
+assert.ok(falling.onGround && !falling.parachuting);
+assert.equal(fallDamage(falling), 0);
+stepMovement(falling, { ...held, jump: true }, SIM_DT, world);
+assert.ok(!falling.parachuting && falling.vel[1] > 0);
+
+const migrated = buildMap(loadBinds({ blink: ['KeyQ', 'KeyE'] }));
+assert.equal(migrated.get('KeyE'), 'KeyE');
+assert.equal(migrated.get('KeyQ'), 'KeyQ');
+assert.equal(buildMap(loadBinds({ use: ['KeyE'] })).get('KeyE'), 'KeyF');
+assert.equal(buildMap(loadBinds({ parachute: ['KeyZ'] })).get('KeyZ'), 'KeyE');
+
 world.ladders = [{ min: [-1, 0, -1], max: [1, 3, 1], dir: [0, 1] }];
 const climber = makeMoveState([0, 18, 0]);
 for (let i = 0; i < 400; i++) {

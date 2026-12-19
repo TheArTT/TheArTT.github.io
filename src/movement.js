@@ -5,7 +5,7 @@ import { MOVE, PLAYER } from './config.js';
 export function makeMoveState(pos = [0, 0, 0]) {
   return {
     pos: [...pos], vel: [0, 0, 0],
-    onGround: false, height: PLAYER.height, crouching: false,
+    onGround: false, parachuting: false, height: PLAYER.height, crouching: false,
     sliding: false, slideTime: 0, slideCd: 0, slideArmed: false,
     jumpsLeft: 1, jumpPrev: false, crouchPrev: false,
     landedAt: 0, padLaunchY: null, events: [],
@@ -23,7 +23,7 @@ export function fallDamage(s) {
 }
 
 export function emptyInput() {
-  return { fwd: 0, right: 0, jump: false, crouch: false, yaw: 0, ads: false };
+  return { fwd: 0, right: 0, jump: false, parachute: false, crouch: false, yaw: 0, ads: false };
 }
 
 const tmpMin = [0, 0, 0], tmpMax = [0, 0, 0];
@@ -152,7 +152,10 @@ export function stepMovement(s, inp, dt, world) {
   }
 
   // --- gravity
-  if ((!s.onGround || jumped) && !s.onLadder) s.vel[1] -= MOVE.gravity * dt;
+  if (!s.onGround && !s.onLadder) {
+    s.vel[1] -= MOVE.gravity * dt;
+    if (inp.parachute) s.vel[1] = Math.max(s.vel[1], -MOVE.parachuteSpeed);
+  }
 
   // --- clamp horizontal speed
   const hs = Math.hypot(s.vel[0], s.vel[2]);
@@ -220,6 +223,8 @@ export function stepMovement(s, inp, dt, world) {
       s.events.push('pad');
     }
   }
+  // A landing, ladder, mantle or launch can end the descent during this step.
+  s.parachuting = !!inp.parachute && !s.onLadder && s.vel[1] < 0;
 }
 
 // Place a box at pos; if it overlaps, try nudging upward. Returns adjusted pos or null.

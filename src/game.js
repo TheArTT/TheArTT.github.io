@@ -9,6 +9,7 @@ import { MODES, TEAMS, FLAG, other, resolveRules } from './modes.js';
 import { Minimap } from './minimap.js';
 import { makeMoveState, emptyInput, stepMovement, fallDamage, findFreeSpot } from './movement.js';
 import { Avatar } from './avatar.js';
+import { createParachute } from './parachute.js';
 import { CHARACTERS, getCharacter } from './characters.js';
 import { ViewModel } from './viewmodel.js';
 import { Effects } from './effects.js';
@@ -441,6 +442,10 @@ export class Game {
     const p = this.players.get(id);
     if (!p) return;
     if (p.avatar) p.avatar.dispose(this.scene);
+    if (p.parachute) {
+      this.scene.remove(p.parachute);
+      p.parachute.traverse(o => o.geometry?.dispose());
+    }
     this.players.delete(id);
     this.bots = this.bots.filter(b => b.p.id !== id);
   }
@@ -471,6 +476,7 @@ export class Game {
     const spot = findFreeSpot(this.world, s) || s;
     p.ms.padLaunchY = null;
     p.ms.pos[0] = spot[0]; p.ms.pos[1] = spot[1]; p.ms.pos[2] = spot[2];
+    p.ms.parachuting = false;
     p.ms.vel = [0, 0, 0]; p.ms.onGround = false; p.ms.sliding = false; p.ms.crouching = false; p.ms.height = PLAYER.height;
     p.prevPos = [...p.ms.pos];
     p.hp = PLAYER.maxHealth; p.alive = true; p.protectUntil = p.afk ? Infinity : this.plant ? 0 : this.time + PLAYER.spawnProtect;
@@ -1260,7 +1266,7 @@ export class Game {
     net.on('death', (d) => this.onDeath(d));
     net.on('spawn', (d) => {
       const p = this.players.get(d.id);
-      if (p && !p.ms) { p.alive = true; p.snaps.length = 0; p.rpos = [...d.p]; }
+      if (p && !p.ms) { p.alive = true; p.snaps.length = 0; p.remoteParachute = false; p.rpos = [...d.p]; }
     });
     net.on('shot', (d) => {
       const p = this.players.get(d.id);
@@ -1314,7 +1320,7 @@ export class Game {
       this.effects.ring([d.a[0], d.a[1] + 1, d.a[2]], col);
       this.effects.ring([d.b[0], d.b[1] + 1, d.b[2]], col);
       sfx.blink(d.b);
-      if (p && !p.ms) { p.snaps.length = 0; p.rpos = [...d.b]; }
+      if (p && !p.ms) { p.snaps.length = 0; p.remoteParachute = false; p.rpos = [...d.b]; }
     });
     net.on('afk', (d, from) => {
       if (from !== this.hostId && from !== d.id) return;   // only the host or the player themself
@@ -1450,12 +1456,12 @@ export class Game {
 
   _stateOf(p) {
     const m = p.ms;
-    return { id: p.id, p: m.pos.map(r2), v: m.vel.map(r2), y: r2(p.yaw), pi: r2(p.pitch), c: m.crouching ? 1 : 0, g: m.onGround ? 1 : 0, s: m.sliding ? 1 : 0, a: p.alive ? 1 : 0, w: p.weapon, reload: r2(this._reloadProgress(p)), shells: p.reloadUntil > this.time ? p.reloadShells : undefined, ads: p.isLocal ? r2(this.view.ads) : 0, hp: Math.round(p.hp), ar: Math.round(p.armour || 0) };
+    return { id: p.id, p: m.pos.map(r2), v: m.vel.map(r2), y: r2(p.yaw), pi: r2(p.pitch), c: m.crouching ? 1 : 0, g: m.onGround ? 1 : 0, s: m.sliding ? 1 : 0, chute: m.parachuting && p.alive ? 1 : undefined, a: p.alive ? 1 : 0, w: p.weapon, reload: r2(this._reloadProgress(p)), shells: p.reloadUntil > this.time ? p.reloadShells : undefined, ads: p.isLocal ? r2(this.view.ads) : 0, hp: Math.round(p.hp), ar: Math.round(p.armour || 0) };
   }
 
   _pushSnap(p, d) {
     p.lastSeen = now();
-    p.snaps.push({ t: now(), p: d.p, y: d.y, pi: d.pi, c: d.c, g: d.g, v: d.v, s: d.s });
+    p.snaps.push({ t: now(), p: d.p, y: d.y, pi: d.pi, c: d.c, g: d.g, v: d.v, s: d.s, chute: d.chute });
     if (p.snaps.length > 30) p.snaps.shift();
     if (d.a && !p.alive) p.alive = true;
     if (!d.a && p.alive) p.alive = false;
@@ -1486,6 +1492,7 @@ export class Game {
     p.yaw = a.y + dy * Math.max(0, Math.min(1, k));
     p.pitch = a.pi + (b.pi - a.pi) * Math.max(0, Math.min(1, k));
     p.rc = !!b.c; p.rg = !!b.g; p.rs = !!b.s; p.rvel = b.v;
+    p.remoteParachute = !!b.chute;
   }
 
   // ---------------------------------------------------------------- main update
@@ -1545,7 +1552,7 @@ export class Game {
       if (pressed.has('KeyR')) this.reload(L);
       if (pressed.has('KeyF') && !(this.plant && this.plant.actionAvailable(L)) && !this.brk.useSwitch(L) && this.time >= L.reloadUntil) { this.vm.inspect(); sfx.inspect(); }
       if (pressed.has('KeyG')) this.throwGrenade(L, aimYaw, aimPitch);
-      if (pressed.has('KeyQ') || pressed.has('KeyE')) this.blinkAction(L, aimYaw, aimPitch);
+      if (pressed.has('KeyQ')) this.blinkAction(L, aimYaw, aimPitch);
       const W = WEAPONS[L.weapon];
       const wantFire = inputActive && (W.auto ? inp.mouseL : inp.clickL);
       if (W.melee) {
@@ -1610,6 +1617,7 @@ export class Game {
       mvIn.fwd = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
       mvIn.right = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
       mvIn.jump = keys.has('Space');
+      mvIn.parachute = !L.afk && keys.has('KeyE');
       mvIn.crouch = keys.has('ShiftLeft');
       mvIn.yaw = this.view.yaw;
       mvIn.ads = this.view.ads > 0.5;
@@ -1669,9 +1677,22 @@ export class Game {
 
     // --- remote interpolation + avatars
     for (const p of this.players.values()) {
-      if (p.isLocal) continue;
       if (!p.ms) this._interpRemote(p);
       const pos = this.posOf(p);
+      const deployed = p.alive && (p.ms ? p.ms.parachuting : p.remoteParachute);
+      if (deployed) {
+        if (!p.parachute) {
+          p.parachute = createParachute();
+          this.scene.add(p.parachute);
+        }
+        const chute = p.parachute;
+        const spread = THREE.MathUtils.damp(chute.visible ? chute.scale.x : 0.3, 1, 18, dt);
+        chute.visible = true;
+        chute.scale.set(spread, 1, spread);
+        chute.position.set(pos[0], pos[1] + (this.crouchOf(p) ? 0.85 : 1.43), pos[2]);
+        chute.rotation.y = p.yaw;
+      } else if (p.parachute) p.parachute.visible = false;
+      if (p.isLocal) continue;
       const vel = p.ms ? p.ms.vel : p.rvel;
       const air = p.ms ? !p.ms.onGround : !p.rg;
       p.avatar.update(dt, { shells: p.reloadShells, reload: this._reloadProgress(p), ads: p.remoteAds || 0, pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, alive: p.alive, weapon: p.weapon });
@@ -1805,6 +1826,7 @@ export class Game {
       nades: L.nades, nadeMax: GRENADE.max, nadePct: L.nadeT / GRENADE.rechargeTime, nadeLeft: GRENADE.rechargeTime - L.nadeT, bought: !!this.plant,
       blink: blinkActive ? 'active' : L.blinkCd > 0 ? 'cooldown' : 'ready', blinkPct: L.blinkCd / BLINK.cooldown, blinkCd: L.blinkCd, blinkReserve: L.blinkReserve,
       knifeReady: this.time >= L.nextMelee,
+      parachuting: L.alive && L.ms.parachuting,
     });
     h.setCrosshair(this.spreadFor(L, this.adsAccuracy(L, this.view.ads)), L.alive && this.view.ads < 0.6, L.weapon === 'knife');
     h.setScope(!!this.scoped, this.time < L.nextShot);
@@ -1820,6 +1842,7 @@ export class Game {
       if (blinkActive) prompt = `Press ${h.kb('blink')} to WARP to your disc`;
       else if (L.blinkReserve && this.map.pickups?.some(i => !i.health && i.mesh.visible &&
         Math.hypot(i.x - L.ms.pos[0], i.y - L.ms.pos[1], i.z - L.ms.pos[2]) < 1.5)) prompt = 'Blink reserve full';
+      else if (L.ms.vel[1] < -9 && !L.afk && h.key('parachute') !== '—') prompt = `Hold ${h.kb('parachute')} for parachute`;
       else if (W.mag && L.mag[L.weapon] === 0 && !reloading) prompt = `Press ${h.kb('reload')} to reload`;
       else if (this.match.phase === 'warmup' && this.match.round === 1) prompt = `Press ${h.kb('help')} for controls &amp; abilities`;
     }

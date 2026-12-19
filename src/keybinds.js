@@ -7,13 +7,14 @@ export const ACTIONS = [
   { id: 'left', label: 'Strafe left', code: 'KeyA', def: ['KeyA'] },
   { id: 'right', label: 'Strafe right', code: 'KeyD', def: ['KeyD'] },
   { id: 'jump', label: 'Jump / double jump', code: 'Space', def: ['Space'] },
+  { id: 'parachute', label: 'Parachute (hold)', code: 'KeyE', def: ['KeyE'] },
   { id: 'crouch', label: 'Crouch / slide', code: 'ShiftLeft', def: ['ShiftLeft', 'KeyC'] },
   { id: 'primary', label: 'Primary weapon', code: 'Digit1', def: ['Digit1'] },
   { id: 'sidearm', label: 'Sidearm', code: 'Digit2', def: ['Digit2'] },
   { id: 'knife', label: 'Knife', code: 'Digit3', def: ['Digit3'] },
   { id: 'reload', label: 'Reload', code: 'KeyR', def: ['KeyR'] },
   { id: 'grenade', label: 'Frag grenade', code: 'KeyG', def: ['KeyG'] },
-  { id: 'blink', label: 'Blink disc / warp', code: 'KeyQ', def: ['KeyQ', 'KeyE'] },
+  { id: 'blink', label: 'Blink disc / warp', code: 'KeyQ', def: ['KeyQ'] },
   { id: 'quickknife', label: 'Quick knife', code: 'KeyV', def: ['KeyV'] },
   { id: 'use', label: 'Inspect · plant · defuse', code: 'KeyF', def: ['KeyF'] },
   { id: 'buy', label: 'Buy menu / loadout', code: 'KeyB', def: ['KeyB'] },
@@ -31,7 +32,12 @@ export function loadBinds(stored) {
   const b = {};
   for (const a of ACTIONS) {
     const s = stored && Array.isArray(stored[a.id]) ? stored[a.id].filter(x => typeof x === 'string').slice(0, 2) : null;
-    b[a.id] = s && s.length ? s : [...a.def];
+    b[a.id] = s ?? [...a.def];
+  }
+  // Old saves included E as Blink's second default. Keep deliberate E rebinds.
+  if (!Array.isArray(stored?.parachute)) {
+    if (b.blink[1] === 'KeyE') b.blink.pop();
+    if (ACTIONS.some(a => a.id !== 'parachute' && b[a.id].includes('KeyE'))) b.parachute = [];
   }
   return b;
 }

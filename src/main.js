@@ -16,10 +16,21 @@ import { MODES, RULE_OPTIONS, defaultRules, resolveRules, fmtTime, fmtLimit, tim
 import { stepMovement, makeMoveState, emptyInput } from './movement.js';
 
 const $ = (id) => document.getElementById(id);
+const escHtml = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
   get(k, d) { try { const v = localStorage.getItem('hoptown.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('hoptown.' + k, JSON.stringify(v)); } catch { } },
 };
+
+// Only the loopback test server compiles in automation support.
+if (!import.meta.hoptownTest) {
+  const blockSyntheticInput = event => {
+    if (!event.isTrusted) event.stopImmediatePropagation();
+  };
+  for (const type of ['keydown', 'keyup', 'mousedown', 'mouseup', 'mousemove', 'wheel', 'click']) {
+    window.addEventListener(type, blockSyntheticInput, true);
+  }
+}
 
 const params = new URLSearchParams(location.search);
 const settings = {
@@ -30,7 +41,7 @@ const settings = {
 let game = null;
 let renderer;
 function createGameRenderer() {
-  const view = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('test') });
+  const view = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: import.meta.hoptownTest && params.has('test') });
   view.outputColorSpace = THREE.SRGBColorSpace;
   view.toneMapping = THREE.ACESFilmicToneMapping;
   view.toneMappingExposure = 1.05;
@@ -52,7 +63,6 @@ function applyQuality() {
   }
 }
 let last = performance.now();
-window.__hoptown = { get game() { return game; } };
 
 // ---------------------------------------------------------------- menu
 function randName() { return ['Hopper', 'Strafe', 'Glide', 'Swift', 'Flick', 'Dash', 'Zip', 'Vault'][Math.floor(Math.random() * 8)] + Math.floor(Math.random() * 90 + 10); }
@@ -97,7 +107,7 @@ function paintRules(el, mode, rules) {
   el.innerHTML = RULE_ROWS.filter(r => !(r.skip && r.skip(mode))).map(r => {
     const list = r.list(mode), i = list.indexOf(rules[r.k]);
     const label = r.label(mode);
-    return `<div class="step${rules[r.k] !== def[r.k] ? ' custom' : ''}"><small>${label}</small><button type="button" aria-label="Decrease ${label.toLowerCase()}" data-k="${r.k}" data-d="-1"${i <= 0 ? ' disabled' : ''}>−</button><b>${r.fmt(rules[r.k], mode)}</b><button type="button" aria-label="Increase ${label.toLowerCase()}" data-k="${r.k}" data-d="1"${i >= list.length - 1 ? ' disabled' : ''}>+</button></div>`;
+    return `<div class="step${rules[r.k] !== def[r.k] ? ' custom' : ''}"><small>${label}</small><button type="button" aria-label="Decrease ${label.toLowerCase()}" data-k="${r.k}" data-d="-1"${i <= 0 ? ' disabled' : ''}>−</button><b>${escHtml(r.fmt(rules[r.k], mode))}</b><button type="button" aria-label="Increase ${label.toLowerCase()}" data-k="${r.k}" data-d="1"${i >= list.length - 1 ? ' disabled' : ''}>+</button></div>`;
   }).join('');
 }
 function stepRule(rules, mode, k, d) {
@@ -257,7 +267,7 @@ function commonOpts() {
   store.set('bots', +$('bots').value);
   store.set('difficulty', DIFFICULTIES[diffIdx]);
   return { name, settings, bots: +$('bots').value, difficulty: DIFFICULTIES[diffIdx], map: selMap, mode: selMode, rules: rulesFor(selMode), loadout: { ...loadout }, onLoadout: (lo) => setMenuLoadout(lo),
-    panelCursor: (open) => { if (!game || game.forceInput) return; game.cursorFree = open; if (open) { if (document.pointerLockElement) document.exitPointerLock(); } else lock(); } };
+    panelCursor: (open) => { if (!game || (import.meta.hoptownTest && game.forceInput)) return; game.cursorFree = open; if (open) { if (document.pointerLockElement) document.exitPointerLock(); } else lock(); } };
 }
 
 function randRoom() { return Math.random().toString(36).slice(2, 7).toUpperCase(); }
@@ -302,11 +312,16 @@ async function start(mode, pickCharacter = chooseCharacter) {
     status.textContent = joining ? `Looking for room ${room}…` : `Creating room ${room}…`;
     const local = !server && params.has('local');
     const net = server ? new ServerNet(server) : local ? new LocalNet() : new RtcNet();
-    const testNet = params.has('test') ? { relays: params.get('relay') ? [params.get('relay')] : undefined, noP2P: params.has('nop2p') } : {};
+    const testNet = import.meta.hoptownTest ? {
+      deafMs: Number(params.get('deaf')) || 0,
+      idPrefix: params.get('idp') || undefined,
+      relays: params.get('relay') ? [params.get('relay')] : undefined,
+      noP2P: params.has('nop2p'),
+    } : {};
     const buttons = ['create-room', 'join-room', 'play-bots', 'public-relay', 'private-relay', 'room-server', 'room'].map($);
     buttons.forEach(button => { button.disabled = true; });
     try {
-      await net.connect(room, { deafMs: +(params.get('deaf') || 0), idPrefix: params.get('idp') || undefined, ...testNet });
+      await net.connect(room, testNet);
       if (joining && !await waitForRoom(net, local ? 2000 : 10000)) {
         if (net.error) throw new Error(net.error);
         net.leave();
@@ -514,7 +529,7 @@ document.addEventListener('pointerlockchange', () => {
   if (!game) return;
   if (document.pointerLockElement === canvas) { $('pause').style.display = 'none'; game.paused = false; }
   else if (game.chatOpen) { closeChat(); }
-  else if (!game.forceInput && !game.cursorFree) {
+  else if (!(import.meta.hoptownTest && game.forceInput) && !game.cursorFree) {
     game.input.keys.clear(); game.input.mouseL = false; game.input.mouseR = false;
     $('pause').style.display = 'flex';
     $('pause-bots').value = game.botCount; $('pause-bots-val').textContent = game.botCount;
@@ -531,7 +546,6 @@ document.addEventListener('pointerlockchange', () => {
 // ---------------------------------------------------------------- pause menu (mode-aware)
 let pauseTimer = 0;
 const DIFF_NAMES = ['EASY', 'MEDIUM', 'HARD', 'LEGENDARY'];
-const escHtml = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function renderPause() {
   if (!game || $('pause').style.display !== 'flex') return;
   const online = !!game.net, host = game.isHost;
@@ -566,7 +580,7 @@ function renderPause() {
       <span class="dot" style="background:${r.color}"></span><b>${escHtml(r.name)}</b>
       ${r.me ? '<i class="tag">YOU</i>' : ''}${r.host ? '<i class="tag host">HOST</i>' : ''}${r.afk ? '<i class="tag afk">AFK</i>' : ''}
       <span class="ping">${r.me ? '' : (r.ping ? r.ping + 'ms' : '…')}${r.relay ? ' · relay' : ''}</span>
-      ${host && !r.me ? `<button class="mini" data-act="${r.afk ? 'return' : 'afk'}" data-id="${r.id}">${r.afk ? 'RETURN' : 'AFK BOX'}</button><button class="mini red" data-act="kick" data-id="${r.id}">KICK</button>` : ''}
+      ${host && !r.me ? `<button class="mini" data-act="${r.afk ? 'return' : 'afk'}" data-id="${escHtml(r.id)}">${r.afk ? 'RETURN' : 'AFK BOX'}</button><button class="mini red" data-act="kick" data-id="${escHtml(r.id)}">KICK</button>` : ''}
     </div>`).join('');
     $('plist-hint').textContent = host && rows.length > 1
       ? 'Players in the AFK box can press Enter to return.'
@@ -614,7 +628,7 @@ const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Dig
 function paintBinds() {
   $('binds').innerHTML = ACTIONS.map(a => `<div class="bind"><span>${a.label}</span>${[0, 1].map(i => {
     const c = binds[a.id][i], wait = rebinding && rebinding.id === a.id && rebinding.slot === i;
-    return `<button type="button" class="kb${wait ? ' wait' : ''}${c && RISKY.has(c) ? ' risky' : ''}${c ? '' : ' empty'}" data-id="${a.id}" data-slot="${i}">${wait ? 'PRESS A KEY…' : c ? keyName(c) : '+'}</button>`;
+    return `<button type="button" class="kb${wait ? ' wait' : ''}${c && RISKY.has(c) ? ' risky' : ''}${c ? '' : ' empty'}" data-id="${a.id}" data-slot="${i}">${wait ? 'PRESS A KEY…' : c ? escHtml(keyName(c)) : '+'}</button>`;
   }).join('')}</div>`).join('') + '<div class="bind fixed"><span>Fire · aim / scope</span><button type="button" class="kb" disabled>LMB</button><button type="button" class="kb" disabled>RMB</button></div>';
   const risky = ACTIONS.some(a => binds[a.id].some(c => RISKY.has(c)));
   $('binds-warn').textContent = risky ? 'Ctrl / Alt / Meta keys clash with browser shortcuts (Ctrl+W closes the tab). Turn on FULLSCREEN · LOCK BROWSER SHORTCUTS in Settings to use them safely.' : '';
@@ -669,7 +683,7 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keyup', (e) => { if (!game) return; const code = keyMap.get(e.code); if (code) game.input.keys.delete(code); });
 // safety net: Ctrl+W etc. during a match asks before leaving
-window.addEventListener('beforeunload', (e) => { if (game && !game.forceInput) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', (e) => { if (game && !(import.meta.hoptownTest && game.forceInput)) { e.preventDefault(); e.returnValue = ''; } });
 window.addEventListener('blur', () => { if (game) { game.input.keys.clear(); game.input.mouseL = false; } });
 window.addEventListener('resize', () => { if (game) game.onResize(); });
 
@@ -685,7 +699,7 @@ function frame(t) {
   const now = performance.now();
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
   if (!game) return;
-  const reps = window.__speed || 1;   // tests only: run the sim faster than it renders
+  const reps = import.meta.hoptownTest ? window.__speed || 1 : 1;   // tests only: run the sim faster than it renders
   for (let i = 0; i < reps; i++) game.update(dt);
   game.render();
 }
@@ -700,7 +714,10 @@ setInterval(() => {
 }, 50);
 
 // auto-start hooks for automated testing
-if (params.has('test')) {
+if (import.meta.hoptownTest) {
+  window.__hoptown = { get game() { return game; } };
+}
+if (import.meta.hoptownTest && params.has('test')) {
   window.__start = (mode) => start(mode, async previous => { await loadCharacterModels(); return getCharacter(previous).id; });
   window.__mods = { stepMovement, makeMoveState, emptyInput };
 }

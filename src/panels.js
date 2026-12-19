@@ -32,7 +32,7 @@ export function loadoutHtml(lo, pending, immediate) {
 // items: [{ id, name, icon, price, owned, off, sub }]
 export function buyHtml({ money, items, timeLeft, role }) {
   const card = (it, i) => `<div class="gp-item${it.owned ? ' gp-owned' : ''}${it.off ? ' gp-off' : ''}" data-i="${i}">${it.icon}<b>${esc(it.name)}</b><span>${it.price ? '$' + it.price : 'FREE'}${it.sub ? ' · ' + esc(it.sub) : ''}</span></div>`;
-  return `<div class="gp-head"><h3>BUY · ${esc(role)}</h3><span class="mono">BUY TIME ${Math.max(0, Math.ceil(timeLeft))}s</span><span class="money">$${money}</span></div>
+  return `<div class="gp-head"><h3>BUY · ${esc(role)}</h3><span class="mono">BUY TIME ${Math.max(0, Math.ceil(timeLeft))}s</span><span class="money">$${esc(money)}</span></div>
     <div class="gp-grid">${items.map(card).join('')}</div>
     <div class="gp-foot"><span>Click to buy · one primary at a time</span><button type="button" class="gp-close">DONE</button></div>`;
 }

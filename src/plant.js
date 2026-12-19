@@ -332,7 +332,10 @@ export class PlantMode {
     if (d.ev === 'pick') { const p = this.g.players.get(d.by); if (p && p.team === this.g.local.team) this.g.hud.feedText(`${p.name} picked up the charge`, '#ffd60a'); }
   }
   onEcon(e) {
-    for (const [id, v] of Object.entries(e)) {
+    for (const [id, v] of Object.entries(e ?? {})) {
+      if (!Array.isArray(v) || !Number.isFinite(v[0]) || !Number.isFinite(v[3]) ||
+          !Number.isInteger(v[4]) || v[4] < 0 || v[4] > PLANT.maxNades) continue;
+      if ((v[1] && !PRIMARIES.includes(v[1])) || (v[2] && !SECONDARIES.includes(v[2]))) continue;
       const p = this.g.players.get(id); if (!p) continue;
       const prevPrim = p.inv && p.inv.primary, prevSec = p.inv && p.inv.secondary;
       p.money = v[0];

@@ -200,7 +200,7 @@ export class Hud {
     this._cls($('match'), 'teams', !!teams);
     if (teams) {
       const tot = killLimit || Math.max(10, scoreA, scoreB) * 1.25;
-      this._set('m-teams', 'html', `<div class="tm A${myTeam === 'A' ? ' me' : ''}"><span title="${TEAMS.A.name}">${TEAMS.A.short}</span><b>${scoreA}</b></div><div class="tlim">/${killLimit || '∞'}</div><div class="tm B${myTeam === 'B' ? ' me' : ''}"><b>${scoreB}</b><span title="${TEAMS.B.name}">${TEAMS.B.short}</span></div>`
+      this._set('m-teams', 'html', `<div class="tm A${myTeam === 'A' ? ' me' : ''}"><span title="${TEAMS.A.name}">${TEAMS.A.short}</span><b>${esc(scoreA)}</b></div><div class="tlim">/${esc(killLimit || '∞')}</div><div class="tm B${myTeam === 'B' ? ' me' : ''}"><b>${esc(scoreB)}</b><span title="${TEAMS.B.name}">${TEAMS.B.short}</span></div>`
         + `<div class="tbar"><i class="A" style="width:${Math.min(50, scoreA / tot * 50)}%"></i><i class="B" style="width:${Math.min(50, scoreB / tot * 50)}%"></i></div>`);
     }
     this._set('timer', 'text', phase === 'end' ? '--:--' : endless ? '∞' : `${m}:${String(s).padStart(2, '0')}`);
@@ -208,10 +208,10 @@ export class Hud {
     this._set('m-goal', 'text', killLimit ? String(killLimit) : '∞');
     this._set('m-bar', 'width', Math.min(100, myKills / killLimit * 100) + '%');
     this._set('m-rank', 'html', `<b>#${rank}</b> of ${total}`);
-    this._set('m-leader', 'html', leaderName ? `<span class="dot" style="background:${leaderColor}"></span>${esc(leaderName)} <b>${leaderKills}</b>` : '<i>you lead</i>');
+    this._set('m-leader', 'html', leaderName ? `<span class="dot" style="background:${leaderColor}"></span>${esc(leaderName)} <b>${esc(leaderKills)}</b>` : '<i>you lead</i>');
     this._set('room-pill', 'html', roomCode
-      ? `<span class="live"></span><b>ONLINE</b> ROOM ${esc(roomCode)} · ${players} PLAYER${players === 1 ? '' : 'S'}${isHost ? ' · HOST' : ''}`
-      : `<span class="off"></span><b>OFFLINE</b> ${bots} BOT${bots === 1 ? '' : 'S'} · ${String(difficulty).toUpperCase()}`);
+      ? `<span class="live"></span><b>ONLINE</b> ROOM ${esc(roomCode)} · ${esc(players)} PLAYER${players === 1 ? '' : 'S'}${isHost ? ' · HOST' : ''}`
+      : `<span class="off"></span><b>OFFLINE</b> ${esc(bots)} BOT${bots === 1 ? '' : 'S'} · ${esc(String(difficulty).toUpperCase())}`);
   }
 
   setFlags(f) {
@@ -221,7 +221,7 @@ export class Hud {
     const chip = (t, name) => {
       const s = f[t].state;
       const who = s === 'carried' ? f.names(f[t].carrier) : '';
-      return `<div class="fchip ${t} ${s}${f.mine === t ? ' mine' : ''}"><i></i><b>${name}</b><span>${s === 'home' ? 'HOME' : s === 'carried' ? 'TAKEN · ' + esc(who) : 'DROPPED'}</span></div>`;
+      return `<div class="fchip ${t} ${esc(s)}${f.mine === t ? ' mine' : ''}"><i></i><b>${name}</b><span>${s === 'home' ? 'HOME' : s === 'carried' ? 'TAKEN · ' + esc(who) : 'DROPPED'}</span></div>`;
     };
     this._set('flagbar', 'html', chip('A', 'T FLAG') + chip('B', 'CT FLAG'));
   }
@@ -234,15 +234,15 @@ export class Hud {
     const pips = (t) => st.alive[t].map(a => `<span class="pip${a ? '' : ' dead'}"></span>`).join('');
     const m = Math.max(0, Math.floor(st.t / 60)), sec = Math.max(0, Math.floor(st.t % 60));
     const clock = `${m}:${String(sec).padStart(2, '0')}`;
-    const mid = st.ph === 'planted' ? `<div class="pb-mid planted"><big>${clock}</big><small>CHARGE · SITE ${st.site}</small></div>`
-      : `<div class="pb-mid"><big>${st.ph === 'post' ? '--:--' : clock}</big><small>${st.ph === 'buy' ? 'BUY TIME' : st.ph === 'post' ? 'ROUND OVER' : 'ROUND ' + st.round}</small></div>`;
-    this._set('plantbar', 'html', `<div class="pb-team A" title="${TEAMS.A.name}">${TEAMS.A.short} ${pips('A')}<b>${st.score.A}</b></div>${mid}<div class="pb-team B" title="${TEAMS.B.name}"><b>${st.score.B}</b>${pips('B')} ${TEAMS.B.short}</div><div class="pb-role ${st.role === 'ATTACK' ? 'atk' : 'def'}">${st.role}${st.carrying ? ' · CHARGE' : ''}</div>`);
+    const mid = st.ph === 'planted' ? `<div class="pb-mid planted"><big>${clock}</big><small>CHARGE · SITE ${esc(st.site)}</small></div>`
+      : `<div class="pb-mid"><big>${st.ph === 'post' ? '--:--' : clock}</big><small>${st.ph === 'buy' ? 'BUY TIME' : st.ph === 'post' ? 'ROUND OVER' : 'ROUND ' + esc(st.round)}</small></div>`;
+    this._set('plantbar', 'html', `<div class="pb-team A" title="${TEAMS.A.name}">${TEAMS.A.short} ${pips('A')}<b>${esc(st.score.A)}</b></div>${mid}<div class="pb-team B" title="${TEAMS.B.name}"><b>${esc(st.score.B)}</b>${pips('B')} ${TEAMS.B.short}</div><div class="pb-role ${st.role === 'ATTACK' ? 'atk' : 'def'}">${st.role}${st.carrying ? ' · CHARGE' : ''}</div>`);
   }
   setMoney(v, sub = '') {
     const el = $('money');
     if (v === null) { if (el.style.display !== 'none') el.style.display = 'none'; return; }
     el.style.display = 'block';
-    this._set('money', 'html', `$${v}${sub ? `<small>${esc(sub)}</small>` : ''}`);
+    this._set('money', 'html', `$${esc(v)}${sub ? `<small>${esc(sub)}</small>` : ''}`);
   }
   setAction(label, pct, kind) {
     const el = $('actbar');
@@ -338,10 +338,10 @@ export class Hud {
     this._set('sb-footer', 'text', footer);
     let rank = 0;
     this._set('sb-body', 'html', rows.map((r) => r.header
-      ? `<tr class="team-h"><td colspan="8"><span class="dot" style="background:${r.color}"></span>${esc(r.label)}${r.mine ? ' <i class="tagbot host">YOUR TEAM</i>' : ''}<b>${r.score}</b></td></tr>`
+      ? `<tr class="team-h"><td colspan="8"><span class="dot" style="background:${r.color}"></span>${esc(r.label)}${r.mine ? ' <i class="tagbot host">YOUR TEAM</i>' : ''}<b>${esc(r.score)}</b></td></tr>`
       : `<tr class="${r.me ? 'me' : ''}">
-      <td class="rk">${++rank}</td><td><span class="dot" style="background:${r.color}"></span>${esc(r.name)}${r.bot ? ' <i class="tagbot">BOT</i>' : ''}${r.host ? ' <i class="tagbot host">HOST</i>' : ''}${r.afk ? ' <i class="tagbot afk">AFK</i>' : ''}${r.money !== undefined ? ` <i class="tagbot money">$${r.money}</i>` : ''}</td>
-      <td>${r.score}</td><td>${r.kills}</td><td>${r.deaths}</td><td>${r.best}</td><td>${r.wins}</td><td class="ping">${r.ping ?? ''}</td></tr>`).join(''));
+      <td class="rk">${++rank}</td><td><span class="dot" style="background:${r.color}"></span>${esc(r.name)}${r.bot ? ' <i class="tagbot">BOT</i>' : ''}${r.host ? ' <i class="tagbot host">HOST</i>' : ''}${r.afk ? ' <i class="tagbot afk">AFK</i>' : ''}${r.money !== undefined ? ` <i class="tagbot money">$${esc(r.money)}</i>` : ''}</td>
+      <td>${esc(r.score)}</td><td>${esc(r.kills)}</td><td>${esc(r.deaths)}</td><td>${esc(r.best)}</td><td>${esc(r.wins)}</td><td class="ping">${r.ping ?? ''}</td></tr>`).join(''));
   }
   update(dt) {
     if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) this.hitm.className = ''; }

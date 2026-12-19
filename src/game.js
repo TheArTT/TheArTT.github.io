@@ -1227,7 +1227,11 @@ export class Game {
       }
     });
     net.on('roster', (d, from) => {
-      if (from !== this.hostId) return;
+      if (from !== this.hostId || !Array.isArray(d?.bots)) return;
+      // Validate before replacing the roster. Colors also appear in HUD styles.
+      const validColor = color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+      if (!d.bots.every(row => Array.isArray(row) && typeof row[0] === 'string' &&
+          typeof row[1] === 'string' && validColor(row[2]))) return;
       const ids = new Set();
       for (const [id, name, color, , character] of d.bots) {
         ids.add(id);
@@ -1238,10 +1242,10 @@ export class Game {
       for (const p of [...this.players.values()]) if (p.isBot && p.owner === from && !ids.has(p.id)) this.removePlayer(p.id);
       for (const [id, s] of Object.entries(d.s || {})) {
         const p = this.players.get(id);
-        if (!p) continue;
+        if (!p || !Array.isArray(s) || s.length < 6 || !s.slice(0, 6).every(Number.isFinite)) continue;
         [p.kills, p.deaths, p.score, p.streak, p.best, p.wins] = s;
         if (!p.isLocal) p.afk = !!s[6];
-        if (/^#[0-9a-f]{6}$/.test(s[8])) this._setPlayerColor(p, s[8]);
+        if (validColor(s[8])) this._setPlayerColor(p, s[8]);
       }
     });
     net.on('match', (d, from) => {
@@ -1504,7 +1508,7 @@ export class Game {
     const inp = this.input;
     const L = this.local;
     const sens = (this.settings.sens || 1) * 0.0022 * (this.view.ads > 0.5 ? WEAPONS[L.weapon].adsFov * 0.85 : 1);
-    const inputActive = !this.chatOpen && ((!this.paused && (document.pointerLockElement != null || this.cursorFree)) || this.forceInput);
+    const inputActive = !this.chatOpen && ((!this.paused && (document.pointerLockElement != null || this.cursorFree)) || (import.meta.hoptownTest && this.forceInput));
     if (inputActive && L.alive) {
       this.view.yaw -= inp.dx * sens;
       this.view.pitch -= inp.dy * sens * (this.settings.invert ? -1 : 1);

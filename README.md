@@ -189,10 +189,12 @@ When replacing a playable character GLB, regenerate its compressed copy with `gz
 
 Run `node test/damage.mjs` to check hit zones, damage, shot timing and reloads for all nine guns without a browser.
 
-`test/` has 51 headless-browser scripts (Puppeteer). They open several game clients in one browser over the local transport and check real behaviour: joining, mode rules, rounds and the plant economy, host migration (close the host and check the match continues), map integrity, combat, movement and frame-time performance. Start the dev server, then run any script:
+Run `node test/production.mjs` against `npm run serve` to check the published browser protections. Stop that server before starting the test server on the same port.
+
+The other browser tests use Puppeteer. They open several game clients in one browser over the local transport and check real behaviour: joining, mode rules, rounds and the plant economy, host migration (close the host and check the match continues), map integrity, combat, movement and frame-time performance. Use the loopback test server for browser automation. It builds in memory with the test controls enabled. The production bundle served by `npm run serve` excludes these controls.
 
 ```
-npm run serve &
+npm run serve:test &
 node test/migrate.mjs
 ```
 

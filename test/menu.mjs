@@ -5,7 +5,7 @@ const errs=[]; p.on('pageerror', e => errs.push(e.message)); p.on('console', m =
 await p.goto('http://localhost:8123/index.html?test', {waitUntil:'load'});
 await new Promise(r=>setTimeout(r,2500));
 await p.screenshot({path:'test/shots/menu-new.png'});
-await p.click('.tab[data-tab="settings"]'); await new Promise(r=>setTimeout(r,300));
+await p.click('button[data-screen="options"]'); await new Promise(r=>setTimeout(r,300));
 await p.evaluate(() => document.querySelector('.tabs').scrollIntoView());
 await p.screenshot({path:'test/shots/menu-settings.png'});
 await p.setViewport({width:820,height:900}); await new Promise(r=>setTimeout(r,600));
@@ -18,7 +18,7 @@ await new Promise(r=>setTimeout(r,1500));
 await p.evaluate(() => { document.getElementById('pause').style.display = 'flex'; });
 await new Promise(r=>setTimeout(r,300));
 await p.screenshot({path:'test/shots/pause-new.png'});
-// quit back to menu: preview restarts
+// Quit back to the title.
 await p.evaluate(() => document.getElementById('quit').click());
 await new Promise(r=>setTimeout(r,1500));
 await p.screenshot({path:'test/shots/menu-again.png'});

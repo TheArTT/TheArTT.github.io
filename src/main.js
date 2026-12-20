@@ -80,17 +80,19 @@ for (const seg of [$('diff-seg'), $('pause-seg')]) seg.addEventListener('click',
   if (game && game.isHost) game.setDifficulty(DIFFICULTIES[diffIdx]);
 });
 paintSeg();
+let rebinding = null;   // { id, slot } while waiting for a key
 function selectTab(tab) {
+  if (rebinding) { rebinding = null; paintBinds(); }
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
   document.querySelectorAll('.tab-body').forEach(x => x.classList.toggle('on', x.id === 'tab-' + tab));
 }
-document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => selectTab(t.dataset.tab)));
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showScreen(t.dataset.tab === 'settings' ? 'options' : 'controls')));
 // ---- map + mode selection
 let selMap = store.get('map', 'maple'); if (!MAP_LIST.find(m => m.id === selMap)) selMap = 'maple';
 let selMode = store.get('mode', 'ffa'); if (!MODES[selMode]) selMode = 'ffa';
 const mapOk = (map, mode) => mode !== 'plant' || PLANT_MAPS.includes(map);
 if (!mapOk(selMap, selMode)) selMap = PLANT_MAPS[0];
-$('map-sel').innerHTML = MAP_LIST.map(m => `<button type="button" class="mapbtn" data-map="${m.id}"><b>${m.name}</b><small>${m.size}</small></button>`).join('');
+$('map-sel').innerHTML = MAP_LIST.map(m => `<button type="button" class="mapbtn" data-map="${m.id}"><img src="assets/maps/${m.id}.webp" alt="" loading="lazy"><b>${m.name.toLowerCase()}</b><small>${m.size}</small></button>`).join('');
 $('pause-map-seg').innerHTML = MAP_LIST.map(m => `<button type="button" data-map="${m.id}">${m.name}</button>`).join('');
 let simpleJump = store.get('simpleJump', false) === true;
 let blinkEnabled = store.get('blinkEnabled', true) !== false;
@@ -159,10 +161,16 @@ function paintSel() {
     b.classList.toggle('on', active);
     b.setAttribute('aria-pressed', String(active));
   });
-  const mi = MAP_LIST.findIndex(m => m.id === selMap);
-  const title = $('win-title');
-  if (title.textContent !== MAP_LIST[mi].name) title.textContent = MAP_LIST[mi].name;
-  $('mode-blurb').textContent = `${MODES[selMode].name}: ${MODES[selMode].blurb} ${MAP_LIST[mi].blurb} Rules: ${rulesSummary(selMode, rulesFor(selMode))}.`;
+  const arena = MAP_LIST.find(m => m.id === selMap);
+  if ($('map-still').dataset.map !== selMap) {
+    $('map-still').dataset.map = selMap;
+    $('map-still').src = `assets/maps/${selMap}.webp`;
+    $('win-title').textContent = arena.name;
+    $('arena-size').textContent = arena.size + ' ARENA';
+    $('arena-description').textContent = arena.blurb;
+  }
+  $('mode-blurb').textContent = `${MODES[selMode].name} · ${rulesSummary(selMode, rulesFor(selMode))}`;
+  $('mode-description').textContent = MODES[selMode].blurb;
   document.querySelectorAll('#pause-map-seg button').forEach(b => b.classList.toggle('on', b.dataset.map === pMap));
   document.querySelectorAll('#pause-mode-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === pMode));
   paintRules($('rules'), selMode, rulesFor(selMode));
@@ -226,6 +234,20 @@ function startPreview() {
 const menu = $('menu');
 const menuTitles = { maps: 'Choose map', setup: 'Game setup', multiplayer: 'Multiplayer', options: 'Options', controls: 'Controls' };
 let mapOrigin = 'home';
+function selectSession(type) {
+  menu.dataset.session = type;
+  for (const button of $('session-type').children) {
+    const active = button.dataset.session === type;
+    button.classList.toggle('on', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  $('status').textContent = '';
+}
+$('session-type').addEventListener('click', e => {
+  const button = e.target.closest('button');
+  if (button && !$('create-room').disabled) selectSession(button.dataset.session);
+});
+selectSession('solo');
 function showScreen(screen) {
   menu.dataset.screen = screen;
   menu.scrollTop = 0;
@@ -242,18 +264,23 @@ function showScreen(screen) {
     selectTab(tab);
   }
   const heading = menu.querySelector('.logo');
-  heading.textContent = menuTitles[screen];
+  const [first, second] = menuTitles[screen].split(' ');
+  const accent = document.createElement('span');
+  accent.textContent = second ? ' ' + second : '';
+  heading.replaceChildren(first, accent);
   heading.focus({ preventScroll: true });
 }
 $('title-screen').addEventListener('click', e => {
   const button = e.target.closest('button');
   if (!button) return;
   mapOrigin = 'home';
+  selectSession('solo');
   showScreen(button.dataset.screen);
 });
 $('map-next').onclick = () => showScreen('setup');
 $('host-map').onclick = () => {
   mapOrigin = 'multiplayer';
+  selectSession('host');
   showScreen('maps');
 };
 function menuBack() {
@@ -271,6 +298,7 @@ $('title-screen').addEventListener('keydown', e => {
   if (e.target === $('title-screen') && e.key === 'Enter') {
     e.preventDefault();
     mapOrigin = 'home';
+    selectSession('solo');
     showScreen('maps');
     return;
   }
@@ -489,7 +517,6 @@ function leaveToMenu(msg = '') {
   resetChat();
   try { if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); } catch { }
   clearInterval(pauseTimer);
-  $('pause-map').replaceChildren();
   if (document.pointerLockElement) document.exitPointerLock();
   $('pause').style.display = 'none'; $('hud').style.display = 'none'; $('menu').style.display = 'block';
   preview.setMap(selMap);
@@ -639,7 +666,10 @@ function renderPause() {
   $('pause-map-name').textContent = game.map.info.name;
   $('pause-game-mode').textContent = MODES[game.mode].name;
   const map = $('pause-map');
-  if (map.firstChild !== game.minimap.img) map.replaceChildren(game.minimap.img);
+  if (map.dataset.map !== game.mapId) {
+    map.dataset.map = game.mapId;
+    map.src = `assets/maps/${game.mapId}.webp`;
+  }
   $('pause-online').style.display = online ? '' : 'none';
   $('pause-bots-row').style.display = host ? '' : 'none';
   $('pause-match').style.display = host ? '' : 'none';
@@ -708,7 +738,6 @@ document.addEventListener('wheel', (e) => { if (game && !game.chatOpen && docume
 let binds = loadBinds(store.get('binds', null));
 let keyMap = buildMap(binds);
 let chatKeyHint = '';
-let rebinding = null;   // { id, slot } while waiting for a key
 const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'];
 function paintBinds() {
   $('binds').innerHTML = ACTIONS.map(a => `<div class="bind"><span>${a.label}</span>${[0, 1].map(i => {

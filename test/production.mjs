@@ -21,7 +21,9 @@ try {
   const bundle = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/dist/game.js'));
   await page.goto(url.href);
   assert.doesNotMatch(await (await bundle).text(), /__hoptown|__speed|__mods|__start|forceInput/);
-  await page.waitForSelector('#map-sel .mapbtn.on');
+  await page.click('button[data-screen="maps"]');
+  await page.waitForSelector('#map-sel .mapbtn.on', { visible: true });
+  await page.click('#map-next');
   assert.equal(await page.$('.kb[data-id="use"] b'), null);
   const blocked = await page.evaluate(() => {
     const script = document.createElement('script');
@@ -33,6 +35,7 @@ try {
   assert.ok(blocked, 'Inline script and synthetic click blocked');
   await page.click('#play-bots');
   await page.waitForSelector('#character-picker[open]');
+  await page.waitForSelector('#character-confirm:enabled');
   await page.click('#character-confirm');
   await page.waitForSelector('#weapon .slot.on', { visible: true });
   await page.click('#game');

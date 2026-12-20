@@ -13,8 +13,10 @@ async function openSetup(viewport) {
   const page = await browser.newPage();
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewport(viewport);
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.goto(url + '?test&local');
-  await page.waitForSelector('#map-sel .mapbtn.on');
+  await page.click('button[data-screen="maps"]');
+  await page.waitForSelector('#map-sel .mapbtn.on', { visible: true });
   return page;
 }
 
@@ -36,6 +38,11 @@ async function checkFit(page, selector) {
 try {
   const desktop = await openSetup({ width: 1366, height: 900 });
   await checkBackdrop(desktop);
+  await desktop.click('#map-sel [data-map="sunstone"]');
+  await desktop.waitForSelector('#map-sel [data-map="sunstone"][aria-pressed="true"]');
+  assert.equal(await desktop.$eval('#win-title', element => element.textContent), 'SUNSTONE');
+  await desktop.click('#map-next');
+  await desktop.click('button[data-session="host"]');
   for (const [selector, value] of [['#name', 'Scout'], ['#room', 'ROOM42']]) {
     await desktop.click(selector);
     await desktop.keyboard.down('Control');
@@ -50,9 +57,7 @@ try {
       value, color: 'rgb(237, 242, 244)', backgroundColor: 'rgb(16, 22, 28)', caretColor: 'rgb(237, 242, 244)',
     });
   }
-  await desktop.click('#map-sel [data-map="sunstone"]');
-  await desktop.waitForSelector('#map-sel [data-map="sunstone"][aria-pressed="true"]');
-  assert.equal(await desktop.$eval('#win-title', element => element.textContent), 'SUNSTONE');
+  await desktop.click('button[data-session="solo"]');
   await desktop.click('#mode-seg [data-m="ctf"]');
   await desktop.click('#rules-btn');
   await desktop.waitForSelector('#rules-pop', { visible: true });
@@ -69,11 +74,16 @@ try {
   await desktop.waitForSelector('#lo-pop', { visible: true });
   await checkFit(desktop, '#lo-pop');
   await desktop.click('#lo-pop .btn');
-  await desktop.click('[data-tab="settings"]');
+  await desktop.click('#menu-back');
+  await desktop.click('#menu-back');
+  await desktop.click('button[data-screen="options"]');
   assert(await desktop.$eval('#kblock', input => input.checked), 'Fullscreen and shortcut locking default to enabled');
   await desktop.click('#kblock');
   await desktop.click('#quality-seg [data-q="low"]');
   await desktop.waitForSelector('#quality-seg [data-q="low"].on');
+  await desktop.click('#menu-back');
+  await desktop.click('button[data-screen="maps"]');
+  await desktop.click('#map-next');
   await desktop.click('#play-bots');
   await desktop.waitForSelector('#character-picker[open].portraits-ready');
   const portraits = await desktop.$$eval('#character-options canvas', canvases => canvases.map(canvas => {
@@ -99,8 +109,8 @@ try {
   console.log('Desktop: map and mode selection, rules, loadout, settings, solo launch');
 
   const mobile = await openSetup({ width: 360, height: 800, isMobile: true, hasTouch: true });
-  await mobile.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await checkBackdrop(mobile);
+  await mobile.tap('#map-next');
   assert.equal(await mobile.$eval('#kblock', input => input.checked), false, 'An explicit opt-out persists');
   await mobile.tap('#lo-btn');
   await mobile.waitForSelector('#lo-pop', { visible: true });
@@ -109,13 +119,15 @@ try {
   await checkFit(mobile, '.nb');
   await mobile.tap('#mode-seg [data-m="plant"]');
   await mobile.waitForSelector('#map-sel [data-map="saltworks"][aria-pressed="true"], #map-sel [data-map="sunstone"][aria-pressed="true"]');
-  assert.equal(await mobile.$eval('.win', element => getComputedStyle(element).animationName), 'none');
+  assert.equal(await mobile.$eval('.win-foot', element => getComputedStyle(element).animationName), 'none');
+  await mobile.tap('button[data-session="host"]');
   await mobile.type('#room', 'myarena42');
   await mobile.tap('#create-room');
   await mobile.waitForSelector('#character-picker[open]');
   assert.equal(await mobile.$eval('input[name="character"]:checked', input => input.value), 'scout');
   await checkFit(mobile, '#character-picker');
   await mobile.tap('.character-option:has(input[value="terrorist"]) .character-card');
+  await mobile.waitForSelector('#character-confirm:enabled');
   await mobile.tap('#character-confirm');
   await mobile.waitForFunction(() => Boolean(window.__hoptown.game?.roomCode));
   const room = await mobile.evaluate(() => window.__hoptown.game.roomCode);
@@ -134,6 +146,7 @@ try {
   await guest.click('#join-room');
   await guest.waitForSelector('#character-picker[open]');
   await guest.click('.character-option:has(input[value="scout"]) .character-card');
+  await guest.waitForSelector('#character-confirm:enabled');
   await guest.click('#character-confirm');
   await guest.waitForFunction(() => window.__hoptown.game?.net.peerIds().length === 1);
   assert.equal(await guest.evaluate(() => window.__hoptown.game.roomCode), room);
@@ -163,15 +176,16 @@ try {
     };
   });
   await fallback.goto(url);
+  await fallback.click('button[data-screen="maps"]');
   await fallback.waitForSelector('#preview-status', { visible: true });
   await fallback.click('#map-sel [data-map="sunstone"]');
   await fallback.waitForSelector('#map-sel [data-map="sunstone"][aria-pressed="true"]');
-  await fallback.click('[data-tab="settings"]');
-  await fallback.click('#quality-seg [data-q="low"]');
-  assert(await fallback.$eval('#menu', menu => menu.scrollTop > 100), 'Settings stays in view after selecting graphics quality');
-  assert.equal(await fallback.$eval('#menu', menu => getComputedStyle(menu).backgroundColor), 'rgb(16, 22, 28)');
+  await fallback.waitForFunction(() => document.getElementById('map-still').naturalWidth > 0);
+  assert.match(await fallback.$eval('#map-still', image => image.src), /sunstone.webp$/);
+  await fallback.click('#map-next');
   await fallback.click('#play-bots');
   await fallback.waitForSelector('#character-picker[open]');
+  await fallback.waitForSelector('#character-confirm:enabled');
   await fallback.click('#character-confirm');
   await fallback.waitForFunction(() => window.__hoptown.game?.mapId === 'sunstone');
   console.log('Standard URL: setup stays usable and scrollable with the live preview unavailable');

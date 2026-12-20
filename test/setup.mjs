@@ -134,6 +134,9 @@ try {
   await mobile.tap('#map-next');
   await mobile.waitForSelector('#play-bots', { hidden: true });
   await mobile.waitForSelector('#room', { hidden: true });
+  await mobile.waitForSelector('#public-relay', { hidden: true });
+  await mobile.waitForSelector('#private-relay', { hidden: true });
+  await mobile.waitForSelector('#room-server', { hidden: true });
   await mobile.tap('#create-room');
   await mobile.waitForSelector('#character-picker[open]');
   assert.equal(await mobile.$eval('input[name="character"]:checked', input => input.value), 'scout');

@@ -265,6 +265,7 @@ $('title-screen').addEventListener('click', e => {
 });
 $('map-next').onclick = () => showScreen('setup');
 $('host-map').onclick = () => {
+  if (readRelayAddress() === null) return;
   mapOrigin = 'multiplayer';
   $('status').textContent = '';
   showScreen('maps');
@@ -320,6 +321,18 @@ function selectRelay(usePrivate) {
 $('public-relay').onclick = () => selectRelay(false);
 $('private-relay').onclick = () => selectRelay(true);
 selectRelay(params.has('server'));
+function readRelayAddress() {
+  if ($('private-settings').hidden) return '';
+  try {
+    return normalizeServerAddress(serverInput.value);
+  } catch (error) {
+    if (menu.dataset.screen !== 'multiplayer') showScreen('multiplayer');
+    $('status').textContent = error.message;
+    serverInput.focus();
+    return null;
+  }
+}
+
 $('room').addEventListener('input', () => { const el = $('room'), at = el.selectionStart, v = normRoom(el.value); if (v !== el.value) { el.value = v; try { el.setSelectionRange(at, at); } catch { } } });
 
 function bindRange(id, key, fmt = (v) => v) {
@@ -383,16 +396,8 @@ async function start(mode, pickCharacter = chooseCharacter) {
     $('room').focus();
     return;
   }
-  let server = '';
-  if (mode !== 'offline' && !$('private-settings').hidden) {
-    try {
-      server = normalizeServerAddress(serverInput.value);
-    } catch (error) {
-      status.textContent = error.message;
-      $('room-server').focus();
-      return;
-    }
-  }
+  const server = mode === 'offline' ? '' : readRelayAddress();
+  if (server === null) return;
   if (!renderer) {
     preview.stop();
     try {

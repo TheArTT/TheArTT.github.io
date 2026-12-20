@@ -51,6 +51,7 @@ export class Game {
     this._builtMap = this.mapId;
     this.teamScore = { A: 0, B: 0 };
     this.rules = resolveRules(this.mode, opts.rules);
+    this.simpleJump = opts.simpleJump === true;
     this.match = { phase: 'warmup', t: MATCH.warmup, round: 1, winner: null, winnerTeam: null, killLimit: this.rules.limit, roundTime: this.rules.time };
     this.lastMatchSend = 0; this.lastStateSend = 0; this.lastRosterSend = 0;
     this.kicked = new Set();
@@ -339,7 +340,7 @@ export class Game {
     this._balanceTeams();
     this._onPhase('warmup');
     this.hud.announce(`${MODES[this.mode].name}`, `${this.map.info.name} · ${MODES[this.mode].blurb}`);
-    if (broadcast && this.net && this.isHost) { this.net.send('restart', { mp: this.mapId, mo: this.mode, ru: this.rules }); this._sendMatch(); }
+    if (broadcast && this.net && this.isHost) { this.net.send('restart', { mp: this.mapId, mo: this.mode, ru: this.rules, sj: this.simpleJump }); this._sendMatch(); }
   }
 
   // ---------------------------------------------------------------- scene
@@ -474,6 +475,7 @@ export class Game {
     const s = scored[Math.floor(Math.random() * Math.min(3, scored.length))].s;
     const spot = findFreeSpot(this.world, s) || s;
     p.ms.padLaunchY = null;
+    p.ms.jumpCooldown = 0;
     p.ms.pos[0] = spot[0]; p.ms.pos[1] = spot[1]; p.ms.pos[2] = spot[2];
     p.ms.parachuting = false;
     p.ms.vel = [0, 0, 0]; p.ms.onGround = false; p.ms.sliding = false; p.ms.crouching = false; p.ms.height = PLAYER.height;
@@ -1169,7 +1171,7 @@ export class Game {
   _sendMatch() {
     if (!this.net) return;
     this.lastMatchSend = this.time;
-    this.net.send('match', { ph: this.match.phase, t: r2(this.match.t), r: this.match.round, w: this.match.winner, wt: this.match.winnerTeam, kl: this.match.killLimit, rt: this.match.roundTime, rs: this.rules.respawn, bc: this.botCount, df: this.difficulty, mp: this.mapId, mo: this.mode, ts: this.teamScore });
+    this.net.send('match', { ph: this.match.phase, t: r2(this.match.t), r: this.match.round, w: this.match.winner, wt: this.match.winnerTeam, kl: this.match.killLimit, rt: this.match.roundTime, rs: this.rules.respawn, bc: this.botCount, df: this.difficulty, mp: this.mapId, mo: this.mode, sj: this.simpleJump, ts: this.teamScore });
   }
 
   // ---------------------------------------------------------------- AFK box + kick
@@ -1273,6 +1275,7 @@ export class Game {
     });
     net.on('match', (d, from) => {
       if (from !== this.hostId) return;
+      this.simpleJump = d.sj === true;
       if ((d.mp && d.mp !== this.mapId) || (d.mo && d.mo !== this.mode)) this.applyMatchSettings(d.mp || this.mapId, d.mo || this.mode);
       const prev = this.match.phase;
       this.match.t = d.t; this.match.round = d.r; this.match.winner = d.w; this.match.winnerTeam = d.wt || null; this.match.killLimit = d.kl;
@@ -1383,7 +1386,11 @@ export class Game {
     net.on('pdrop', (d, from) => { if (this.isHost && this.plant) this.plant.hostDrop(from); });
     net.on('pla', (d, from) => { if (this.isHost && this.plant) this.plant.hostAction(from, d.k, d.p); });
     net.on('plp', (d) => { const p = this.players.get(d.id); if (p) sfx.plantStart(this.posOf(p)); });
-    net.on('restart', (d, from) => { if (from === this.hostId) this.applyMatchSettings(d.mp, d.mo, false, d.ru || null); });
+    net.on('restart', (d, from) => {
+      if (from !== this.hostId) return;
+      this.simpleJump = d.sj === true;
+      this.applyMatchSettings(d.mp, d.mo, false, d.ru || null);
+    });
     net.on('host', (d, from) => this._onHostClaim(from, +d.age || 0));
     net.on('sync', (d, from) => { if (this.isHost) { this._announceHost(from); this._sendSync(from); } else if (this.hostId === this.selfId) this._becomeHost(); });
     net.on('ping', (d, from) => net.send('pong', d, from));
@@ -1643,7 +1650,7 @@ export class Game {
       this.acc -= SIM_DT; steps++;
       if (L.alive) {
         L.prevPos = [...L.ms.pos];
-        stepMovement(L.ms, mvIn, SIM_DT, this.world);
+        stepMovement(L.ms, mvIn, SIM_DT, this.world, this.simpleJump);
         if (L.ms.events.includes('step') || (L.ms.onGround && L.ms.pos[1] - L.prevPos[1] > 0.08 && L.ms.pos[1] - L.prevPos[1] < 0.6)) {
           const dy = L.ms.pos[1] - L.prevPos[1];
           if (dy > 0.05) this.view.step = Math.max(-0.6, this.view.step - dy);

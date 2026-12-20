@@ -313,6 +313,6 @@ export class Bot {
 
     // convert move intent (in moveYaw frame) to the movement yaw
     inp.yaw = moveYaw; inp.fwd = fwd; inp.right = right;
-    stepMovement(ms, inp, dt, g.world);
+    stepMovement(ms, inp, dt, g.world, g.simpleJump);
   }
 }

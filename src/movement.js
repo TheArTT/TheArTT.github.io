@@ -7,7 +7,7 @@ export function makeMoveState(pos = [0, 0, 0]) {
     pos: [...pos], vel: [0, 0, 0],
     onGround: false, parachuting: false, height: PLAYER.height, crouching: false,
     sliding: false, slideTime: 0, slideCd: 0, slideArmed: false,
-    jumpsLeft: 1, jumpPrev: false, crouchPrev: false,
+    jumpsLeft: 1, jumpCooldown: 0, jumpPrev: false, crouchPrev: false,
     landedAt: 0, padLaunchY: null, events: [],
   };
 }
@@ -43,7 +43,7 @@ function accelerate(vel, wx, wz, wishSpeed, accel, dt) {
   vel[0] += a * wx; vel[2] += a * wz;
 }
 
-export function stepMovement(s, inp, dt, world) {
+export function stepMovement(s, inp, dt, world, simpleJump = false) {
   s.events.length = 0;
   if (s.onGround || s.onLadder) s.padLaunchY = null;
   const sy = Math.sin(inp.yaw), cy = Math.cos(inp.yaw);
@@ -85,11 +85,13 @@ export function stepMovement(s, inp, dt, world) {
 
   // --- jumping
   let jumped = false;
-  if (inp.jump && s.onGround) {
+  if (s.onGround) s.jumpCooldown = Math.max(0, s.jumpCooldown - dt);
+  if (inp.jump && s.onGround && (!simpleJump || s.jumpCooldown === 0)) {
     s.vel[1] = MOVE.jumpVel; s.onGround = false; s.jumpsLeft = 1; jumped = true;
     if (s.sliding) { s.sliding = false; }
+    s.jumpCooldown = simpleJump ? MOVE.simpleJumpCooldown : 0;
     s.events.push('jump');
-  } else if (jumpPressed && !s.onGround && s.jumpsLeft > 0) {
+  } else if (!simpleJump && jumpPressed && !s.onGround && s.jumpsLeft > 0) {
     s.jumpsLeft = 0;
     s.vel[1] = Math.max(s.vel[1], MOVE.doubleJumpVel);
     if (wl > 0) { s.vel[0] += wx * MOVE.doubleJumpBoost; s.vel[2] += wz * MOVE.doubleJumpBoost; }

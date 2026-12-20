@@ -7,7 +7,7 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?style=flat-square&logo=webrtc&logoColor=white)
 ![No server](https://img.shields.io/badge/backend-none-2ea043?style=flat-square)
 
-- **Movement:** bunny hopping, air strafing, double jump, slides, jump pads, parachuting
+- **Movement:** air strafing, slides, jump pads, and parachuting. The Jump setting lets the host choose multi-jump with bunny hopping or ground jumps with a 0.35-second cooldown after landing.
 - **Fall damage** applies on every map. Drops up to 5 m are safe. Each additional meter costs about 10 HP. A late double jump or Blink can break a fall, and jump pads cushion landings.
 - **Weapons** include six primaries, three sidearms and the Arc Knife. The loadout shows close-range torso damage and full reload time. The Breacher-8 lists damage per pellet and loads one shell at a time.
 - **Hit zones** scale direct damage to 100% for the torso, 85% for legs, 75% for arms, 65% for hands and 60% for feet. Any gun headshot kills in one hit, even through armour. This includes single pellets and direct rocket hits. Splash damage cannot headshot. Spawn protection and friendly-fire rules still apply.

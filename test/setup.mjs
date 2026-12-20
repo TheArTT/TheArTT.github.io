@@ -42,7 +42,11 @@ try {
   await desktop.waitForSelector('#map-sel [data-map="sunstone"][aria-pressed="true"]');
   assert.equal(await desktop.$eval('#win-title', element => element.textContent), 'SUNSTONE');
   await desktop.click('#map-next');
-  await desktop.click('button[data-session="host"]');
+  await desktop.waitForSelector('#create-room', { hidden: true });
+  assert.equal(await desktop.$('#session-type'), null);
+  await desktop.click('#menu-back');
+  await desktop.click('#menu-back');
+  await desktop.click('button[data-screen="multiplayer"]');
   for (const [selector, value] of [['#name', 'Scout'], ['#room', 'ROOM42']]) {
     await desktop.click(selector);
     await desktop.keyboard.down('Control');
@@ -57,7 +61,9 @@ try {
       value, color: 'rgb(237, 242, 244)', backgroundColor: 'rgb(16, 22, 28)', caretColor: 'rgb(237, 242, 244)',
     });
   }
-  await desktop.click('button[data-session="solo"]');
+  await desktop.click('#menu-back');
+  await desktop.click('button[data-screen="maps"]');
+  await desktop.click('#map-next');
   await desktop.click('#mode-seg [data-m="ctf"]');
   await desktop.click('#rules-btn');
   await desktop.waitForSelector('#rules-pop', { visible: true });
@@ -120,7 +126,12 @@ try {
   await mobile.tap('#mode-seg [data-m="plant"]');
   await mobile.waitForSelector('#map-sel [data-map="saltworks"][aria-pressed="true"], #map-sel [data-map="sunstone"][aria-pressed="true"]');
   assert.equal(await mobile.$eval('.win-foot', element => getComputedStyle(element).animationName), 'none');
-  await mobile.tap('button[data-session="host"]');
+  await mobile.tap('#menu-back');
+  await mobile.tap('#menu-back');
+  await mobile.tap('button[data-screen="multiplayer"]');
+  await mobile.tap('#host-map');
+  await mobile.tap('#map-next');
+  await mobile.waitForSelector('#play-bots', { hidden: true });
   await mobile.type('#room', 'myarena42');
   await mobile.tap('#create-room');
   await mobile.waitForSelector('#character-picker[open]');

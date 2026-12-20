@@ -234,22 +234,9 @@ function startPreview() {
 const menu = $('menu');
 const menuTitles = { maps: 'Choose map', setup: 'Game setup', multiplayer: 'Multiplayer', options: 'Options', controls: 'Controls' };
 let mapOrigin = 'home';
-function selectSession(type) {
-  menu.dataset.session = type;
-  for (const button of $('session-type').children) {
-    const active = button.dataset.session === type;
-    button.classList.toggle('on', active);
-    button.setAttribute('aria-pressed', String(active));
-  }
-  $('status').textContent = '';
-}
-$('session-type').addEventListener('click', e => {
-  const button = e.target.closest('button');
-  if (button && !$('create-room').disabled) selectSession(button.dataset.session);
-});
-selectSession('solo');
 function showScreen(screen) {
   menu.dataset.screen = screen;
+  menu.dataset.session = mapOrigin === 'multiplayer' ? 'host' : 'solo';
   menu.scrollTop = 0;
   if (screen === 'setup') $('room-hint').textContent = 'Leave blank for a random room code.';
   if (screen === 'multiplayer') $('room-hint').textContent = 'Enter a room code to join, or choose a map to host.';
@@ -274,13 +261,13 @@ $('title-screen').addEventListener('click', e => {
   const button = e.target.closest('button');
   if (!button) return;
   mapOrigin = 'home';
-  selectSession('solo');
+  $('status').textContent = '';
   showScreen(button.dataset.screen);
 });
 $('map-next').onclick = () => showScreen('setup');
 $('host-map').onclick = () => {
   mapOrigin = 'multiplayer';
-  selectSession('host');
+  $('status').textContent = '';
   showScreen('maps');
 };
 function menuBack() {
@@ -298,7 +285,7 @@ $('title-screen').addEventListener('keydown', e => {
   if (e.target === $('title-screen') && e.key === 'Enter') {
     e.preventDefault();
     mapOrigin = 'home';
-    selectSession('solo');
+    $('status').textContent = '';
     showScreen('maps');
     return;
   }

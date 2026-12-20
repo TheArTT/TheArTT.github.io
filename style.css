@@ -871,8 +871,8 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 #menu .mode-row .lbl, #menu .solo .field :is(label,.lbl) {
   font: 700 clamp(16px,1.3vw,21px) 'Archivo',sans-serif; color: white; letter-spacing: 0;
 }
-#session-type, #menu .tab-bar { margin-bottom: 12px; }
-#menu #session-type button, #menu .tab { font-size: 18px; min-height: 46px; }
+#menu .tab-bar { margin-bottom: 12px; }
+#menu .tab { font-size: 18px; min-height: 46px; }
 #menu #mode-description { font-size: 14px; color: #d3dae0; line-height: 1.4; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin: 0; }
 #menu #mode-blurb { font-size: 11px; color: var(--accent); margin: 12px 0 4px; }
 #menu #play-bots, #menu .online { margin-top: 20px; }

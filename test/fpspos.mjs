@@ -7,7 +7,7 @@ const r = await p.evaluate(async () => {
   document.getElementById('showfps').checked = true; document.getElementById('showfps').dispatchEvent(new Event('change'));
   document.querySelector('#mode-seg [data-m="ctf"]').click();
   await window.__start('offline');
-  const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity;
+  const g = window.__hoptown.game; g.forceInput = true;
   await new Promise(r => setTimeout(r, 2500));
   const box = id => { const e = document.getElementById(id).getBoundingClientRect(); return [Math.round(e.left), Math.round(e.top), Math.round(e.right), Math.round(e.bottom)]; };
   return { fps: box('fps'), flag: box('flagbar'), abilities: box('abilities'), text: document.getElementById('fps').textContent };

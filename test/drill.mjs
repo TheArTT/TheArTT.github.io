@@ -8,7 +8,7 @@ const r = await p.evaluate(async () => {
   document.querySelector('#map-sel [data-map="drill"]').click();
   document.querySelector('#mode-seg [data-m="ffa"]').click();
   await window.__start('offline');
-  const g = window.__hoptown.game, L = g.local; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity; L.protectUntil = 1e9;
+  const g = window.__hoptown.game, L = g.local; g.forceInput = true; L.protectUntil = 1e9;
   const wait = async (s) => { const t0 = g.time; while (g.time - t0 < s) await new Promise(r=>setTimeout(r,16)); };
   while (g.match.phase !== 'play') await new Promise(r=>setTimeout(r,50));
   const out = { map: g.mapId };

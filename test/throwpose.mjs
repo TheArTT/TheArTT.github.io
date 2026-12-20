@@ -5,7 +5,7 @@ await p.goto('http://localhost:8123/index.html?test&nopreview', {waitUntil:'load
 await p.evaluate(async () => {
   document.getElementById('bots').value = 0;
   await window.__start('offline');
-  const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity; g.local.protectUntil = 1e9;
+  const g = window.__hoptown.game; g.forceInput = true; g.local.protectUntil = 1e9;
   g.local.ms.pos = [0, 0, -8]; g.view.yaw = Math.PI; g.view.pitch = 0;
   await new Promise(r=>setTimeout(r,300));
 });

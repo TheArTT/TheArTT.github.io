@@ -8,7 +8,7 @@ await p.evaluate(async () => {
   document.querySelector('#map-sel [data-map="sunstone"]').click();
   document.querySelector('#mode-seg [data-m="tdm"]').click();
   await window.__start('offline');
-  const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity; g.local.protectUntil = 1e9;
+  const g = window.__hoptown.game; g.forceInput = true; g.local.protectUntil = 1e9;
   while (g.match.phase !== 'play') await new Promise(r=>setTimeout(r,50));
 });
 const shots = [
@@ -33,7 +33,7 @@ await p.evaluate(async () => {
   document.querySelector('#map-sel [data-map="maple"]').click();
   document.querySelector('#mode-seg [data-m="ctf"]').click();
   await window.__start('offline');
-  const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity; g.local.protectUntil = 1e9;
+  const g = window.__hoptown.game; g.forceInput = true; g.local.protectUntil = 1e9;
   while (g.match.phase !== 'play') await new Promise(r=>setTimeout(r,50));
   g.local.ms.pos = [10, 0, -1.5]; g.local.prevPos = [10, 0, -1.5]; g.view.yaw = Math.PI / 2 + 0.25; g.view.pitch = 0.02;
   const t0 = g.time; while (g.time - t0 < 0.6) { g.local.protectUntil = g.time + 5; await new Promise(r=>setTimeout(r,16)); }

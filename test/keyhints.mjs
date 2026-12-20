@@ -12,11 +12,11 @@ const r = await p.evaluate(async () => {
   document.getElementById('bots').value = 0; window.__speed = 4;
   document.querySelector('#mode-seg [data-m="plant"]').click();
   await window.__start('offline');
-  const g = window.__hoptown.game; g.forceInput = true; g.helpShown = true; g.helpUntil = Infinity;
+  const g = window.__hoptown.game; g.forceInput = true;
   while (g.plant.ph !== 'buy') await new Promise(r=>setTimeout(r,50));
   window.__speed = 1; g.setPanel(null);
   await new Promise(r=>setTimeout(r,400));
-  const out = { buyPrompt: document.getElementById('prompt').innerText, abKeys: [...document.querySelectorAll('.ab-key')].map(e => e.textContent).join(','), blinkSub: document.getElementById('ab-blink-sub').textContent, help: document.getElementById('help').innerText.split('\n').slice(4, 8).join(' | ') };
+  const out = { buyPrompt: document.getElementById('prompt').innerText, abKeys: [...document.querySelectorAll('.ab-key')].map(e => e.textContent).join(','), blinkSub: document.getElementById('ab-blink-sub').textContent };
   while (g.plant.ph !== 'live') await new Promise(r=>setTimeout(r,50));
   const L = g.local, s = g.map.plant.sites[0];
   g.plant.ch = { s: 'carried', c: L.id, p: null, site: null };

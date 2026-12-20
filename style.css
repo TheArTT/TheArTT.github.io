@@ -162,7 +162,7 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 /* ---------- match HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; font-variant-numeric: tabular-nums; --pb: 2.5px solid var(--k); --ps: 4px 4px 0 var(--k); }
 #hud b { font-weight: 800; }
-#match, #vitals, #weapon, .ab, .feed-row, #streak, #help, #room-pill, #afk-banner { background: var(--g0); border: var(--pb); box-shadow: var(--ps); }
+#match, #vitals, #weapon, .ab, .feed-row, #streak, #room-pill, #afk-banner { background: var(--g0); border: var(--pb); box-shadow: var(--ps); }
 #vignette { position: absolute; inset: 0; opacity: 0; }
 
 /* match panel (top-left) */
@@ -222,7 +222,7 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 
 /* prompts + announcements */
 #prompt { position: absolute; left: 50%; top: calc(50% + 46px); transform: translateX(-50%); font: 700 12px 'Space Mono', monospace; letter-spacing: 0.5px; color: var(--y); background: var(--k); padding: 5px 11px; border-radius: 8px; opacity: 0; transition: opacity .2s; white-space: nowrap; }
-#prompt kbd, #help kbd, #afk-banner kbd { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 4px; background: var(--y); color: var(--k); border: 1.5px solid var(--k); font: 700 11px 'Space Mono', monospace; text-align: center; margin: 0 2px; }
+#prompt kbd, #afk-banner kbd { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 4px; background: var(--y); color: var(--k); border: 1.5px solid var(--k); font: 700 11px 'Space Mono', monospace; text-align: center; margin: 0 2px; }
 #announce { position: absolute; top: 19%; left: 50%; transform: translateX(-50%); text-align: center; opacity: 0; white-space: nowrap; }
 #announce div { display: inline-block; font-size: 34px; font-weight: 900; font-stretch: 120%; letter-spacing: 0; color: var(--k); background: var(--y); border: 3px solid var(--k); box-shadow: 5px 5px 0 var(--k); padding: 4px 18px; border-radius: 10px; transform: rotate(-2deg); }
 #announce small { display: block; margin-top: 10px; font: 700 12px 'Space Mono', monospace; letter-spacing: 2px; color: #fff; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
@@ -316,13 +316,6 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 #ammo .reload { position: relative; display: inline-block; padding-bottom: 5px; }
 #ammo .reload i { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--accent); }
 
-/* help card */
-#help { position: relative; width: 340px; margin-top: 4px; border-radius: 12px; padding: 0 0 12px; opacity: 0; transform: translateX(-12px); transition: opacity .3s, transform .3s; overflow: hidden; }
-#help.show { opacity: 1; transform: none; }
-#help h4 { margin: 0 0 10px; padding: 6px 14px; background: var(--y); border-bottom: var(--pb); font: 700 11.5px 'Space Mono', monospace; letter-spacing: 1.5px; display: flex; justify-content: space-between; }
-#help h4 span { font-weight: 400; }
-#help ul { margin: 0; padding: 0 14px; list-style: none; display: flex; flex-direction: column; gap: 7px; }
-#help li { font-size: 12.5px; line-height: 1.45; }
 
 .dmg-ind { position: absolute; left: 50%; top: 50%; width: 90px; height: 18px; border-radius: 50%; background: radial-gradient(ellipse, rgba(255,40,60,0.95), transparent 70%); animation: fadeout .9s forwards; }
 @keyframes fadeout { to { opacity: 0; } }
@@ -405,7 +398,6 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 #bots-readonly { margin: 0; }
 
 #abilities.off, #weapon.off { opacity: 0.4; filter: grayscale(1); }
-@media (max-width: 900px) { #help { display: none; } }
 
 /* low health: red tint + blood at the edges (below 20 HP) */
 #lowhp { position: absolute; inset: 0; opacity: 0; transition: opacity .35s; --hp: 1; }
@@ -742,7 +734,7 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 
 /* Match surfaces share the setup and pause palette. */
 #hud { --good: #69e9b7; --hud-gap: 14px; --mini-size: clamp(100px, 16vw, 196px); }
-#hud :is(#match, #vitals, #weapon, .ab, .feed-row, #streak, #help, #room-pill, #money, #minimap, .bm-card, .sb-card, .fchip, .pb-team, .pb-mid, .pb-role, #fps) {
+#hud :is(#match, #vitals, #weapon, .ab, .feed-row, #streak, #room-pill, #money, #minimap, .bm-card, .sb-card, .fchip, .pb-team, .pb-mid, .pb-role, #fps) {
   background: var(--panel); border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 4px 16px #0005;
 }
 #hud :is(.ab, .slot, #minimap, .hud-overlay-head) kbd {
@@ -751,7 +743,7 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 }
 #hud #ab-blink.active { border-color: var(--accent); background: #33291f; }
 #hud .slot.on kbd { color: var(--control); background: var(--accent); border-color: var(--accent); }
-#hud :is(.m-top, #help h4) { color: var(--accent); background: var(--control); border-bottom: 1px solid var(--line); }
+#hud .m-top { color: var(--accent); background: var(--control); border-bottom: 1px solid var(--line); }
 #hud :is(#m-phase, .m-score .lbl, .m-score .of, .tlim, .fchip span) { color: var(--muted); }
 #hud :is(.m-bar, .tbar) { height: 5px; background: var(--control); border: 1px solid var(--line); }
 #hud :is(.m-bar, .tbar) i { border: 0; }

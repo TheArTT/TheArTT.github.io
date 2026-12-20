@@ -8,7 +8,7 @@ const setup = await p.evaluate(async () => {
   document.querySelector('#mode-seg [data-m="plant"]').click();
   const mapOn = document.querySelector('#map-sel .mapbtn.on').dataset.map;
   await window.__start('offline');
-  const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity;
+  const g = window.__hoptown.game; g.forceInput = true;
   return { mapOn, map: g.mapId, mode: g.mode, plant: !!g.plant, rules: g.rules };
 });
 console.log('setup', JSON.stringify(setup));

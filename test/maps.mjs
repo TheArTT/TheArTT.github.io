@@ -10,7 +10,7 @@ for (const [map, mode] of [['sunstone','ffa'],['sunstone','tdm'],['maple','ctf']
     document.querySelector(`#map-sel [data-map="${map}"]`).click();
     document.querySelector(`#mode-seg [data-m="${mode}"]`).click();
     await window.__start('offline');
-    const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity; g.local.protectUntil = 1e9;
+    const g = window.__hoptown.game; g.forceInput = true; g.local.protectUntil = 1e9;
     // nav connectivity
     const nodes = g.map.nav.nodes; const seen = new Set([0]); const q = [0];
     while (q.length) { const i = q.shift(); for (const j of nodes[i].links) if (!seen.has(j)) { seen.add(j); q.push(j); } }

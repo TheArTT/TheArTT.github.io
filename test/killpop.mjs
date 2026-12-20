@@ -8,7 +8,7 @@ const r = await p.evaluate(async (mode) => {
   document.getElementById('bots').value = 3; window.__speed = 4;
   document.querySelector(`#mode-seg [data-m="${mode}"]`).click();
   await window.__start('offline');
-  const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity;
+  const g = window.__hoptown.game; g.forceInput = true;
   if (g.plant) while (g.plant.ph !== 'live') await new Promise(r=>setTimeout(r,50));
   else await new Promise(r=>setTimeout(r,1500));
   window.__speed = 1;

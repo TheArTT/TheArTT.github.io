@@ -5,7 +5,7 @@ const errs=[]; p.on('pageerror', e => errs.push(e.message));
 await p.goto('http://localhost:8123/index.html?test', {waitUntil:'load'});
 await p.evaluate(() => { document.getElementById('bots').value = 4; window.__start('offline'); });
 await p.evaluate(async () => {
-  const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity;
+  const g = window.__hoptown.game; g.forceInput = true;
   while (g.match.phase !== 'play') await new Promise(r=>setTimeout(r,50));
   const { stepMovement, emptyInput } = window.__mods;
   const modes = ['run', 'strafe', 'crouch', 'jump'];

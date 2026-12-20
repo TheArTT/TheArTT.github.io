@@ -21,7 +21,6 @@ export const ACTIONS = [
   { id: 'drop', label: 'Drop the charge', code: 'KeyX', def: ['KeyX'] },
   { id: 'scores', label: 'Scoreboard', code: 'Tab', def: ['Tab'] },
   { id: 'map', label: 'Big map', code: 'KeyM', def: ['KeyM'] },
-  { id: 'help', label: 'Help overlay', code: 'KeyH', def: ['KeyH'] },
   { id: 'back2', label: 'Leave AFK', code: 'Enter', def: ['Enter'] },
 ];
 

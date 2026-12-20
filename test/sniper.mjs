@@ -4,7 +4,7 @@ const p = await b.newPage(); await p.setViewport({width:1280,height:720});
 const errs=[]; p.on('pageerror', e => errs.push(e.message));
 await p.goto('http://localhost:8123/index.html?test', {waitUntil:'load'});
 await p.evaluate(() => { document.getElementById('bots').value = 1; window.__start('offline'); });
-await p.evaluate(async () => { const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity; while (g.match.phase !== 'play') await new Promise(r=>setTimeout(r,50)); });
+await p.evaluate(async () => { const g = window.__hoptown.game; g.forceInput = true; while (g.match.phase !== 'play') await new Promise(r=>setTimeout(r,50)); });
 const r = await p.evaluate(async () => {
   const g = window.__hoptown.game, L = g.local, bot = g.bots[0], B = bot.p;
   const wait = async (sec) => { const t0 = g.time; while (g.time - t0 < sec) await new Promise(r=>setTimeout(r,16)); };

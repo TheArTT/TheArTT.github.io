@@ -11,7 +11,7 @@ async function open(name, code, map) {
   await p.evaluate((n, code, map) => { document.getElementById('name').value = n; const r = document.getElementById('room'); r.value = code; r.dispatchEvent(new Event('input')); document.getElementById('bots').value = 1;
     document.querySelector('#mode-seg [data-m="tdm"]').click(); document.querySelector(`#map-sel [data-map="${map}"]`).click(); }, name, code, map);
   await p.evaluate(() => window.__start('online'));
-  await p.evaluate(() => { const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity; });
+  await p.evaluate(() => { const g = window.__hoptown.game; g.forceInput = true; });
   return p;
 }
 const st = (p) => p.evaluate(() => { const g = window.__hoptown.game; const h = g.players.get(g.hostId);

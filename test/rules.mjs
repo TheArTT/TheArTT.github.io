@@ -20,7 +20,7 @@ await p.screenshot({ path: 'test/shots/rules-menu.png' });
 const r = await p.evaluate(async () => {
   document.getElementById('bots').value = 3;
   await window.__start('offline');
-  const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity;
+  const g = window.__hoptown.game; g.forceInput = true;
   while (g.match.phase !== 'play') await new Promise(r=>setTimeout(r,50));
   const out = { rules: g.rules, kl: g.match.killLimit, rt: g.match.roundTime, t: Math.round(g.match.t) };
   // respawn time check

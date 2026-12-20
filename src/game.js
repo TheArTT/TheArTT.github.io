@@ -41,7 +41,6 @@ export class Game {
     this.bots = [];
     this.botCount = opts.bots ?? 5;
     this.difficulty = opts.difficulty || 'medium';
-    this.helpShown = true; this.helpUntil = 14;
     this.nextProjId = 1;
     this.acc = 0;
     this.input = { keys: new Set(), pressed: new Set(), mouseL: false, mouseR: false, clickL: false, dx: 0, dy: 0 };
@@ -1607,7 +1606,6 @@ export class Game {
         else if (!W.auto && this.time + 0.12 < L.nextShot) inp.clickL = false; // too early: drop buffered click
       } else if (!W.auto) inp.clickL = false;
     } else inp.clickL = false;
-    if (pressed.has('KeyH')) { this.helpShown = !this.helpShown; this.helpUntil = Infinity; }
     if (pressed.has('KeyM')) this.minimap.toggle();
     if (L.afk && (pressed.has('Enter') || pressed.has('NumpadEnter'))) this.requestAfk(L.id, false);
     if (this.net && !L.afk && this.match.phase === 'play' && performance.now() - (this.input.lastInput || performance.now()) > 60000) {
@@ -1860,11 +1858,8 @@ export class Game {
         Math.hypot(i.x - L.ms.pos[0], i.y - L.ms.pos[1], i.z - L.ms.pos[2]) < 1.5)) prompt = 'Blink reserve full';
       else if (L.ms.vel[1] < -9 && !L.afk && h.key('parachute') !== '—') prompt = `Hold ${h.kb('parachute')} for parachute`;
       else if (W.mag && L.mag[L.weapon] === 0 && !reloading) prompt = `Press ${h.kb('reload')} to reload`;
-      else if (this.match.phase === 'warmup' && this.match.round === 1) prompt = `Press ${h.kb('help')} for controls &amp; abilities`;
     }
     h.prompt(prompt);
-    if (this.helpUntil !== Infinity && this.time > this.helpUntil) { this.helpShown = false; this.helpUntil = Infinity; }
-    h.help(this.helpShown && this.match.phase !== 'end');
     const ranked = this.ranking();
     const rank = ranked.indexOf(L) + 1;
     const top = ranked[0] === L ? null : ranked[0];

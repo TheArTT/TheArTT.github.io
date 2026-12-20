@@ -15,7 +15,7 @@ await p.evaluate(() => document.body.click());
 await p.evaluate(async () => {
   document.getElementById('bots').value = 0; window.__speed = 4;
   await window.__start('offline');
-  const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity;
+  const g = window.__hoptown.game; g.forceInput = true;
   while (g.plant.ph !== 'live') await new Promise(r=>setTimeout(r,50));
   window.__speed = 1;
   const P = g.plant, s = g.map.plant.sites[0];

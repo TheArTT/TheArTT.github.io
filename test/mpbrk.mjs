@@ -9,7 +9,7 @@ async function open(name) {
   await p.evaluate((n) => { document.getElementById('name').value = n; document.getElementById('room').value = 'BRKS'; document.getElementById('bots').value = 0;
     document.querySelector('#mode-seg [data-m="tdm"]').click(); document.querySelector('#map-sel [data-map="saltworks"]').click(); }, name);
   await p.evaluate(() => window.__start('online'));
-  await p.evaluate(() => { const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity; window.__wait = async (s) => { const t0 = g.time; while (g.time - t0 < s) await new Promise(r=>setTimeout(r,16)); }; });
+  await p.evaluate(() => { const g = window.__hoptown.game; g.forceInput = true; window.__wait = async (s) => { const t0 = g.time; while (g.time - t0 < s) await new Promise(r=>setTimeout(r,16)); }; });
   return p;
 }
 const A = await open('Alice');

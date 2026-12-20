@@ -8,7 +8,7 @@ const r = await p.evaluate(async () => {
   document.querySelector('#map-sel [data-map="maple"]').click();
   document.querySelector('#mode-seg [data-m="ctf"]').click();
   await window.__start('offline');
-  const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity;
+  const g = window.__hoptown.game; g.forceInput = true;
   g.local.afk = true; g.spawn(g.local);   // park the player so only bots play
   const log = [];
   const t0 = g.time; let last = '';

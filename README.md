@@ -168,7 +168,6 @@ Medium and Hard sit in between. Other parameters cover turn speed, spray control
 | LMB / RMB | Fire / aim down sights |
 | 1, 2, 3, 4, wheel | Rifle / sniper / pistol / knife |
 | V | Quick knife |
-| H | Show or hide the in-game help |
 | R | Reload |
 | G | Grenade |
 | E | Hold to deploy the parachute while falling. Release to resume free fall |

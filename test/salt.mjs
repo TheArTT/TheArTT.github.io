@@ -9,7 +9,7 @@ await p.evaluate(async () => {
   document.querySelector('#map-sel [data-map="saltworks"]').click();
   document.querySelector('#mode-seg [data-m="ffa"]').click();
   await window.__start('offline');
-  const g = window.__hoptown.game, L = g.local; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity; L.protectUntil = 1e9;
+  const g = window.__hoptown.game, L = g.local; g.forceInput = true; L.protectUntil = 1e9;
   g.bots[0].think = () => {}; g.bots[0].step = () => {}; g.bots[0].p.ms.pos = [0, 0, 44];
   window.__wait = async (s) => { const t0 = g.time; while (g.time - t0 < s) await new Promise(r=>setTimeout(r,16)); };
   window.__look = async (pos, at, s = 0.5) => { L.ms.pos = [...pos]; L.ms.vel = [0, 0, 0]; const dx = at[0] - pos[0], dz = at[2] - pos[2], dy = at[1] - pos[1] - 1.6; g.view.yaw = Math.atan2(-dx, -dz); g.view.pitch = Math.atan2(dy, Math.hypot(dx, dz)); await window.__wait(s); };

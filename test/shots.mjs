@@ -11,7 +11,7 @@ await p.evaluate(async (map) => {
   document.querySelector(`#map-sel [data-map="${map}"]`).click();
   document.querySelector('#mode-seg [data-m="ffa"]').click();
   await window.__start('offline');
-  const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity; g.local.protectUntil = 1e9;
+  const g = window.__hoptown.game; g.forceInput = true; g.local.protectUntil = 1e9;
 }, map);
 for (const [name, pos, yaw, pitch, crouch] of views) {
   await p.evaluate(async (pos, yaw, pitch) => {

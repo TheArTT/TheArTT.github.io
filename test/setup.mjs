@@ -129,10 +129,11 @@ try {
   await mobile.tap('#menu-back');
   await mobile.tap('#menu-back');
   await mobile.tap('button[data-screen="multiplayer"]');
+  await mobile.type('#room', 'myarena42');
   await mobile.tap('#host-map');
   await mobile.tap('#map-next');
   await mobile.waitForSelector('#play-bots', { hidden: true });
-  await mobile.type('#room', 'myarena42');
+  await mobile.waitForSelector('#room', { hidden: true });
   await mobile.tap('#create-room');
   await mobile.waitForSelector('#character-picker[open]');
   assert.equal(await mobile.$eval('input[name="character"]:checked', input => input.value), 'scout');

@@ -813,7 +813,7 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 #menu[data-screen=home] :is(.nb, .menu-scenery),
 #menu:not([data-screen=home]) #title-screen,
 #menu:not([data-screen=setup]) :is(.solo, .win-foot, #create-room),
-#menu:not([data-screen=multiplayer]) :is(#host-map, #join-room),
+#menu:not([data-screen=multiplayer]) :is(#host-map, #join-room, #room-code-field, #room-hint),
 #menu:not([data-screen=maps]) .map-browser,
 #menu:not(:is([data-screen=setup], [data-screen=multiplayer])) :is(.online, .head-meta),
 #menu:not(:is([data-screen=maps], [data-screen=setup])) .win-visual,

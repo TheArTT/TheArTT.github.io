@@ -238,8 +238,7 @@ function showScreen(screen) {
   menu.dataset.screen = screen;
   menu.dataset.session = mapOrigin === 'multiplayer' ? 'host' : 'solo';
   menu.scrollTop = 0;
-  if (screen === 'setup') $('room-hint').textContent = 'Leave blank for a random room code.';
-  if (screen === 'multiplayer') $('room-hint').textContent = 'Enter a room code to join, or choose a map to host.';
+  if (screen === 'multiplayer') $('room-hint').textContent = 'Enter a code to join or host a named room. Leave it blank to host with a random code.';
   if (screen === 'maps' || screen === 'setup') startPreview();
   else preview.stop();
   if (screen === 'home') {

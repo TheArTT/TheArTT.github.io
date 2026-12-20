@@ -7,7 +7,7 @@
 <title>Hoptown — fast browser FPS</title>
 <meta name="description" content="Hoptown: a fast-movement browser arena shooter. Bunny hop, slide, blink and frag your friends.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%233ec1ff%27/%3E%3Cpath d=%27M8 24V8h4v6h8V8h4v16h-4v-6h-8v6z%27 fill=%27%2306202b%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=solo-1">
+<link rel="stylesheet" href="style.css?v=room-1">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -114,7 +114,7 @@
           </div>
           <p class="mono hint" id="server-hint">Use a trusted WSS address on HTTPS. Include the port if needed.</p>
         </div>
-        <div class="field">
+        <div class="field" id="room-code-field">
           <label class="mono" for="room">ROOM CODE</label>
           <input id="room" maxlength="12" placeholder="ENTER ROOM CODE" aria-describedby="room-hint status" autocomplete="off" spellcheck="false">
         </div>
@@ -276,6 +276,6 @@
 </div>
 
 <noscript>Hoptown needs JavaScript and WebGL.</noscript>
-<script type="module" src="dist/game.js?v=solo-1"></script>
+<script type="module" src="dist/game.js?v=room-1"></script>
 </body>
 </html>

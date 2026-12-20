@@ -482,13 +482,13 @@ export class Game {
     p.hp = PLAYER.maxHealth; p.alive = true; p.protectUntil = p.afk ? Infinity : this.plant ? 0 : this.time + PLAYER.spawnProtect;
     if (p.pendingLoadout && !this.plant) { p.loadout = p.pendingLoadout; p.pendingLoadout = null; }
     for (const w of GUNS) p.mag[w] = WEAPONS[w].mag;
-    p.spray = 0; p.reloadUntil = 0; p.bloom = 0; p.spawnT = this.time; p.firedSinceSpawn = false;
+    p.spray = 0; p.lastShotT = -Infinity; p.reloadUntil = 0; p.bloom = 0; p.spawnT = this.time; p.firedSinceSpawn = false;
     p.nades = GRENADE.max; p.nadeT = 0; p.blinkCd = 0; p.blinkReserve = false; p.blink = null; p.weapon = this.ownedWeapons(p)[0]; p.armour = 0;
     if (this.plant && p.inv) { p.nades = p.inv.nades; p.armour = p.inv.armour; }
     p.yaw = Math.atan2(spot[0], spot[2]); // face roughly toward the centre
     p.pitch = 0;
     if (p.isLocal) {
-      this.view.yaw = p.yaw; this.view.pitch = 0; this.view.recoil = 0;
+      this.view.yaw = p.yaw; this.view.pitch = 0; this.view.recoil = this.view.recoilYaw = 0;
       this.vm.setWeapon(p.weapon, true); this.vm.cancelReload(); this.vm._start('equip', 0.4);
       this.hud.setSlots(this.ownedWeapons(p));
       this.hud.death(null);
@@ -652,16 +652,39 @@ export class Game {
     return { target: first.target, part: first.part, head: first.head, point: first.point };
   }
 
-  // Spray pattern: the first shots climb straight up; longer bursts add a left/right sway.
   recoilKick(W, i) {
-    if (W.pattern) {
-      const r = () => (Math.random() - 0.5), k = W.patternScale || 1;
-      if (i < 3) return [(0.0042 + r() * 0.0008) * k, r() * 0.0004 * k];
-      if (i < 9) return [(0.0082 + r() * 0.001) * k, r() * 0.0012 * k];
-      const sway = Math.sin((i - 9) * 0.52 + 0.5);
-      return [(0.0016 + r() * 0.0008) * k, (0.0068 * sway + r() * 0.0012) * k];
-    }
-    return [W.recoilPitch * (0.85 + Math.random() * 0.3), (Math.random() - 0.5) * 2 * W.recoilYaw];
+    if (!W.auto) return [W.recoilPitch * (0.95 + Math.random() * 0.1), (Math.random() - 0.5) * W.recoilYaw];
+    // Two straight shots, then a gradual climb and repeatable lateral sweep.
+    const ramp = Math.min(1, Math.max(0, (i - 1) / 5));
+    const settle = Math.min(1, Math.max(0, (i - 7) / 6));
+    const phase = (i - 2) * 2 * Math.PI / W.swayPeriod;
+    return [
+      W.recoilPitch * (1 + 0.8 * ramp - 0.55 * settle),
+      W.recoilYaw * ramp * 2.8 * Math.sin(phase),
+    ];
+  }
+
+  recoverRecoil(p, dt) {
+    const W = WEAPONS[p.weapon];
+    // Split frames crossing the next shot window so tapping and holding behave alike.
+    const age = this.time - (p.lastShotT ?? -Infinity);
+    const recovery = W.auto ? Math.min(dt, Math.max(0, age - W.interval - 0.025)) : dt;
+    const decay = Math.exp(-0.65 * (dt - recovery) - (W.auto ? 11 : W.bolt ? 6 : 7.5) * recovery);
+    this.view.recoil *= decay;
+    this.view.recoilYaw *= decay;
+    p.bloom = Math.max(0, p.bloom - recovery * 0.12);
+  }
+
+  applyLook(yaw, pitch) {
+    const v = this.view;
+    // Spend opposing movement on the kick first. Only the remainder moves resting aim.
+    const cancelYaw = v.recoilYaw > 0 ? Math.max(0, Math.min(v.recoilYaw, -yaw))
+      : Math.min(0, Math.max(v.recoilYaw, -yaw));
+    const cancelPitch = Math.max(0, Math.min(v.recoil, -pitch));
+    v.recoilYaw -= cancelYaw;
+    v.recoil -= cancelPitch;
+    v.yaw += yaw + cancelYaw;
+    v.pitch = Math.max(-1.55, Math.min(1.55 - v.recoil, v.pitch + pitch + cancelPitch));
   }
 
   // Scoped weapons only become accurate once fully scoped in.
@@ -703,6 +726,7 @@ export class Game {
     if (p.weapon === id || !p.alive || !this.ownedWeapons(p).includes(id)) return;
     if (this.time < p.reloadUntil) { p.reloadUntil = 0; if (p.isLocal) this.vm.cancelReload(); }
     p.weapon = id;
+    p.spray = 0; p.lastShotT = -Infinity;
     p.nextShot = Math.max(p.nextShot, this.time + 0.22);
     p.bloom = 0;
     if (p.isLocal) this.vm.setWeapon(id);
@@ -1509,10 +1533,9 @@ export class Game {
     const L = this.local;
     const sens = (this.settings.sens || 1) * 0.0022 * (this.view.ads > 0.5 ? WEAPONS[L.weapon].adsFov * 0.85 : 1);
     const inputActive = !this.chatOpen && ((!this.paused && (document.pointerLockElement != null || this.cursorFree)) || (import.meta.hoptownTest && this.forceInput));
+    this.recoverRecoil(L, dt);
     if (inputActive && L.alive) {
-      this.view.yaw -= inp.dx * sens;
-      this.view.pitch -= inp.dy * sens * (this.settings.invert ? -1 : 1);
-      this.view.pitch = Math.max(-1.55, Math.min(1.55, this.view.pitch));
+      this.applyLook(-inp.dx * sens, -inp.dy * sens * (this.settings.invert ? -1 : 1));
     }
     const mdx = inp.dx, mdy = inp.dy;
     inp.dx = 0; inp.dy = 0;
@@ -1574,7 +1597,7 @@ export class Game {
           this.vm.fire(L.weapon);
           const [kp, ky] = this.recoilKick(W, L.spray || 0);
           const rk = 1 - this.view.ads * 0.25;
-          this.view.recoil += kp * rk;
+          this.view.recoil = Math.min(1.55 - this.view.pitch, this.view.recoil + kp * rk);
           this.view.recoilYaw += ky * rk;
           L.spray = (L.spray || 0) + 1;
           if (W.bolt && L.mag[L.weapon] > 0) { this.vm.bolt(W.interval); sfx.bolt(); }
@@ -1584,17 +1607,6 @@ export class Game {
         else if (!W.auto && this.time + 0.12 < L.nextShot) inp.clickL = false; // too early: drop buffered click
       } else if (!W.auto) inp.clickL = false;
     } else inp.clickL = false;
-    const spraying = inp.mouseL && inputActive && WEAPONS[L.weapon].auto && this.time - (L.lastShotT ?? -9) < 0.2;
-    if (!spraying) {
-      L.bloom = Math.max(0, L.bloom - dt * 0.12);
-      const rec = WEAPONS[L.weapon].bolt ? 6 : 7.5;
-      this.view.recoil *= Math.exp(-dt * rec);
-      this.view.recoilYaw *= Math.exp(-dt * rec);
-    } else {
-      // while spraying the pattern mostly sticks, so the climb and sway are felt (and can be pulled against)
-      this.view.recoil *= Math.exp(-dt * 0.6);
-      this.view.recoilYaw *= Math.exp(-dt * 0.6);
-    }
     if (pressed.has('KeyH')) { this.helpShown = !this.helpShown; this.helpUntil = Infinity; }
     if (pressed.has('KeyM')) this.minimap.toggle();
     if (L.afk && (pressed.has('Enter') || pressed.has('NumpadEnter'))) this.requestAfk(L.id, false);

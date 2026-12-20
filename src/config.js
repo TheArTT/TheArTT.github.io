@@ -54,7 +54,7 @@ export const WEAPONS = {
     interval: 0.092, damage: 24, falloffStart: 28, falloffEnd: 55, minDamage: 16,
     mag: 30, reload: 1.95, spreadHip: 0.016, spreadAds: 0.005, bloomPerShot: 0.0016, bloomMax: 0.014,
     recoilPitch: 0.0042, recoilYaw: 0.0016, adsFov: 0.72, moveSpread: 0.025, airSpread: 0.05,
-    pattern: true, sprayReset: 0.32,
+    swayPeriod: 12, sprayReset: 0.32,
   },
   sniper: {
     id: 'sniper', name: 'LR-7 Longbolt', kind: 'primary', auto: false, bolt: true, scope: true,
@@ -79,7 +79,7 @@ export const WEAPONS = {
     interval: 0.066, damage: 19, falloffStart: 14, falloffEnd: 34, minDamage: 10,
     mag: 32, reload: 1.65, spreadHip: 0.02, spreadAds: 0.009, bloomPerShot: 0.0011, bloomMax: 0.015,
     recoilPitch: 0.003, recoilYaw: 0.0016, adsFov: 0.8, moveSpread: 0.007, airSpread: 0.028, speedMul: 1.05,
-    pattern: true, patternScale: 0.62, sprayReset: 0.26,
+    swayPeriod: 10, sprayReset: 0.26,
   },
   shotgun: {
     id: 'shotgun', name: 'Breacher-8', kind: 'primary', auto: false, pump: true, shells: true,
@@ -98,12 +98,13 @@ export const WEAPONS = {
     interval: 0.105, damage: 26, falloffStart: 24, falloffEnd: 52, minDamage: 17,
     mag: 60, reload: 3.5, spreadHip: 0.027, spreadAds: 0.0075, bloomPerShot: 0.0015, bloomMax: 0.018,
     recoilPitch: 0.0052, recoilYaw: 0.0019, adsFov: 0.76, moveSpread: 0.039, airSpread: 0.064, speedMul: 0.85,
-    pattern: true, patternScale: 1.2, sprayReset: 0.37,
+    swayPeriod: 15, sprayReset: 0.37,
   },
   wasp: {
     id: 'wasp', name: 'Wasp Auto', kind: 'secondary', auto: true,
     interval: 0.088, damage: 16, falloffStart: 10, falloffEnd: 28, minDamage: 9,
     mag: 18, reload: 1.3, spreadHip: 0.025, spreadAds: 0.01, bloomPerShot: 0.0024, bloomMax: 0.028,
+    swayPeriod: 9, sprayReset: 0.29,
     recoilPitch: 0.0048, recoilYaw: 0.002, adsFov: 0.88, moveSpread: 0.022, airSpread: 0.043,
   },
   knife: {

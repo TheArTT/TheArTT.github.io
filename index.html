@@ -7,7 +7,7 @@
 <title>Hoptown — fast browser FPS</title>
 <meta name="description" content="Hoptown: a fast-movement browser arena shooter. Bunny hop, slide, blink and frag your friends.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%233ec1ff%27/%3E%3Cpath d=%27M8 24V8h4v6h8V8h4v16h-4v-6h-8v6z%27 fill=%27%2306202b%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=blink-1">
+<link rel="stylesheet" href="style.css?v=title-1">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -24,13 +24,21 @@
   </form>
 </dialog>
 
-<div id="menu">
+<div id="menu" data-screen="home">
+  <nav id="title-screen" tabindex="-1" aria-label="HopTown main menu">
+    <div class="title-actions">
+      <button data-screen="maps">New Game</button>
+      <button data-screen="options">Options</button>
+      <button data-screen="multiplayer">Multiplayer</button>
+      <button data-screen="controls">Controls</button>
+    </div>
+  </nav>
   <div class="menu-scenery" aria-hidden="true"><canvas id="menu-backdrop"></canvas></div>
   <div class="nb">
     <header class="nb-head">
       <div class="intro">
-        <p class="menu-brand mono">HOPTOWN <span> / </span> ARENA FPS</p>
-        <h1 class="logo">Match setup</h1>
+        <button class="menu-brand mono" id="menu-back">← BACK</button>
+        <h1 class="logo" tabindex="-1">Game setup</h1>
         <p id="setup-status" class="mono" role="status"></p>
       </div>
       <div class="head-meta">
@@ -58,6 +66,7 @@
       </div>
       <div class="win-foot">
         <div class="mapsel" id="map-sel" role="group" aria-label="Select arena"></div>
+        <button id="map-next" class="go">GAME SETUP <span aria-hidden="true">→</span></button>
         <div class="mode-row"><span class="mono lbl">MODE</span><div class="seg seg4" id="mode-seg" role="group" aria-label="Match mode"><button type="button" data-m="ffa">FFA</button><button type="button" data-m="tdm">TDM</button><button type="button" data-m="ctf">CTF</button><button type="button" data-m="plant">PLANT</button></div><button type="button" class="gear" id="rules-btn" title="Match rules" aria-label="Match rules" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10.3 2h3.4l.5 2.6 1.6.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.6 2.6.5v3.4l-2.6.5-.7 1.6 1.5 2.2-2.4 2.4-2.2-1.5-1.6.7-.5 2.6h-3.4l-.5-2.6-1.6-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.6L2 13.7v-3.4l2.6-.5.7-1.6-1.5-2.2 2.4-2.4 2.2 1.5 1.6-.7zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button></div>
         <div class="mode-row match-option">
           <span class="mono lbl">JUMP</span>
@@ -79,7 +88,7 @@
     </section>
 
     <section class="card solo">
-      <div class="card-head"><h2>Solo vs bots</h2></div>
+      <div class="card-head"><h2>Bots</h2></div>
       <div class="field">
         <label class="mono" for="bots">BOTS <b id="bots-val"></b></label>
         <input id="bots" type="range" min="0" max="9" step="1">
@@ -112,6 +121,7 @@
       </div>
       <p class="mono hint" id="room-hint">Enter a code to create a named room or join a friend. Leave it blank to create a room with a random code.</p>
       <div class="room-actions">
+        <button id="host-map" class="go">HOST A GAME</button>
         <button id="create-room" class="go">CREATE ROOM</button>
         <button id="join-room" class="go">JOIN ROOM</button>
       </div>
@@ -266,6 +276,6 @@
 </div>
 
 <noscript>Hoptown needs JavaScript and WebGL.</noscript>
-<script type="module" src="dist/game.js?v=blink-1"></script>
+<script type="module" src="dist/game.js?v=title-1"></script>
 </body>
 </html>

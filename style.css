@@ -795,3 +795,77 @@ table.controls td:nth-child(odd) { white-space: nowrap; width: 1%; }
 @media (prefers-reduced-motion: reduce) {
   #hp-fill, #ar-fill { transition: none; }
 }
+
+/* Title and match creation */
+#menu { --accent: #ffca47; }
+#title-screen {
+  position: absolute; inset: 0; min-height: 320px;
+  background: #10161c url('assets/title.webp') 65% 20% / cover no-repeat;
+}
+.title-actions {
+  position: absolute; top: 53%; right: 3%; width: 26%;
+  background: radial-gradient(ellipse at 42% 50%, #06090df2, #06090d8c 56%, transparent 74%);
+}
+.title-actions button {
+  display: flex; width: 100%; align-items: center; gap: 1.4vw;
+  padding-left: 2vw; min-height: clamp(36px, 6.7vh, 86px);
+  font: 750 clamp(19px, 1.88vw, 42px) Archivo, sans-serif;
+  text-shadow: 0 2px 6px black; color: #e2e2e2;
+  border: none; background: linear-gradient(90deg, transparent, #ffffff60 20%, #ffffff38 68%, transparent) bottom / 100% 1px no-repeat;
+}
+.title-actions button::before { content: ''; border: .22em solid transparent; border-left: .35em solid currentColor; opacity: .6; }
+.title-actions button:is(:hover, :focus-visible),
+.title-actions:not(:has(:hover, :focus-visible)) button:first-child {
+  background: linear-gradient(95deg, #ffc733, #ffdb70 51%, #ffbf2900);
+  text-shadow: none; color: #110e07; outline: none;
+}
+#menu[data-screen=home] :is(.nb, .menu-scenery),
+#menu:not([data-screen=home]) #title-screen,
+#menu:not([data-screen=setup]) :is(.solo, .win-foot .mode-row, #create-room, #mode-blurb),
+#menu:not([data-screen=multiplayer]) :is(#host-map, #join-room),
+#menu:not([data-screen=maps]) :is(#map-sel, #map-next),
+#menu:not(:is([data-screen=setup], [data-screen=multiplayer])) :is(.online, .head-meta),
+#menu:not(:is([data-screen=maps], [data-screen=setup])) .preview,
+#menu:not(:is([data-screen=options], [data-screen=controls])) .tabs { display: none; }
+#menu .menu-brand { border: 0; background: none; color: var(--accent); padding: 6px 0; }
+#menu .logo { font-size: clamp(32px, 4vw, 58px); outline: none; }
+#menu .nb { grid-template-rows: auto; }
+#menu[data-screen=maps] .nb { grid-template-areas: "head" "prev"; grid-template-columns: 1fr; }
+#menu[data-screen=maps] .win { display: grid; grid-template-columns: 1.35fr 1fr; }
+#menu[data-screen=maps] #preview { position: absolute; inset: 0; height: 100%; }
+#menu[data-screen=maps] .mapbtn { flex-basis: calc(50% - 5px); }
+#menu[data-screen=setup] .nb { grid-template-areas: "head head" "prev solo" "prev online"; grid-template-rows: auto auto 1fr; }
+#menu[data-screen=setup] #preview { height: clamp(175px, 31vh, 350px); }
+#menu[data-screen=multiplayer] .nb { max-width: 760px; grid-template-columns: 1fr; grid-template-areas: "head" "online"; }
+#menu:is([data-screen=options], [data-screen=controls]) .nb { grid-template-columns: 1fr; grid-template-areas: "head" "tabs"; }
+#menu :is(#create-room, #join-room) { background: var(--accent); color: #16130e; }
+#menu .nb-head { position: relative; z-index: 3; }
+@media (max-width: 900px) {
+  #menu[data-screen=setup] .nb { grid-template-areas: "head" "prev" "solo" "online"; grid-template-columns: 1fr; }
+  #menu[data-screen=maps] .win { grid-template-columns: 1fr; }
+  #menu[data-screen=maps] .win-visual { height: 28vh; }
+  #menu[data-screen=maps] .mapbtn { min-height: 44px; flex-basis: max(130px, calc(33% - 6px)); }
+}
+@media (max-aspect-ratio: 4/3) {
+  #title-screen { background-position: 81% top; }
+  .title-actions { width: 42%; right: 5%; }
+}
+@media (max-aspect-ratio: 1/1) {
+  #title-screen { background-position: 83% top; background-size: auto min(100%, 125vw); }
+  #title-screen::before { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent min(38vh, 65vw), #0c1118 min(100vh, 125vw)); }
+  .title-actions { width: 76%; right: 10%; top: min(52%, 75vw); }
+  .title-actions button { padding-left: 6vw; gap: 4vw; font-size: 24px; }
+}
+@media (min-aspect-ratio: 2/1) {
+  #title-screen { background-size: 100% 100%; }
+  .title-actions button { min-height: 9vh; font-size: 5vh; }
+}
+#title-screen:focus { outline: none; }
+#menu #status:empty { display: none; }
+#menu #mode-blurb { margin: 12px 0 0; }
+#menu .match-option .lbl { width: 5ch; }
+@media (min-width: 901px) and (max-height: 820px) {
+  #menu[data-screen=setup] .nb { padding-block: 18px; gap: 12px; }
+  #menu[data-screen=setup] .card { padding: 14px; }
+  #menu[data-screen=setup] .card-head, #menu[data-screen=setup] .card .field { margin-bottom: 10px; }
+}

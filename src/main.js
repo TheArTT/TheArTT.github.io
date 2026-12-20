@@ -80,10 +80,11 @@ for (const seg of [$('diff-seg'), $('pause-seg')]) seg.addEventListener('click',
   if (game && game.isHost) game.setDifficulty(DIFFICULTIES[diffIdx]);
 });
 paintSeg();
-document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
-  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
-  document.querySelectorAll('.tab-body').forEach(x => x.classList.toggle('on', x.id === 'tab-' + t.dataset.tab));
-}));
+function selectTab(tab) {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
+  document.querySelectorAll('.tab-body').forEach(x => x.classList.toggle('on', x.id === 'tab-' + tab));
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => selectTab(t.dataset.tab)));
 // ---- map + mode selection
 let selMap = store.get('map', 'maple'); if (!MAP_LIST.find(m => m.id === selMap)) selMap = 'maple';
 let selMode = store.get('mode', 'ffa'); if (!MODES[selMode]) selMode = 'ffa';
@@ -182,6 +183,7 @@ function wirePop(btnId, popId) {
   document.addEventListener('click', () => set(false));
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || pop.hidden) return;
+    e.preventDefault();
     if (pop.contains(document.activeElement)) btn.focus({ preventScroll: true });
     set(false);
   });
@@ -219,9 +221,66 @@ const preview = new MenuPreview($('preview'), $('menu-backdrop'), $('preview-sta
 preview.mapId = selMap;
 paintSel();
 function startPreview() {
-  if (!params.has('nopreview')) preview.start();
+  if (['maps', 'setup'].includes($('menu').dataset.screen) && !params.has('nopreview')) preview.start();
 }
-startPreview();
+const menu = $('menu');
+const menuTitles = { maps: 'Choose map', setup: 'Game setup', multiplayer: 'Multiplayer', options: 'Options', controls: 'Controls' };
+let mapOrigin = 'home';
+function showScreen(screen) {
+  menu.dataset.screen = screen;
+  menu.scrollTop = 0;
+  if (screen === 'setup') $('room-hint').textContent = 'Leave blank for a random room code.';
+  if (screen === 'multiplayer') $('room-hint').textContent = 'Enter a room code to join, or choose a map to host.';
+  if (screen === 'maps' || screen === 'setup') startPreview();
+  else preview.stop();
+  if (screen === 'home') {
+    $('title-screen').focus({ preventScroll: true });
+    return;
+  }
+  if (screen === 'options' || screen === 'controls') {
+    const tab = screen === 'options' ? 'settings' : 'controls';
+    selectTab(tab);
+  }
+  const heading = menu.querySelector('.logo');
+  heading.textContent = menuTitles[screen];
+  heading.focus({ preventScroll: true });
+}
+$('title-screen').addEventListener('click', e => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  mapOrigin = 'home';
+  showScreen(button.dataset.screen);
+});
+$('map-next').onclick = () => showScreen('setup');
+$('host-map').onclick = () => {
+  mapOrigin = 'multiplayer';
+  showScreen('maps');
+};
+function menuBack() {
+  if ($('join-room').disabled) return;
+  if (rebinding) { rebinding = null; paintBinds(); }
+  const screen = menu.dataset.screen;
+  showScreen(screen === 'setup' ? 'maps' : screen === 'maps' ? mapOrigin : 'home');
+}
+$('menu-back').onclick = menuBack;
+document.addEventListener('keydown', e => {
+  if (game || $('character-picker').open || e.defaultPrevented || menu.dataset.screen === 'home') return;
+  if (e.key === 'Escape' && !e.repeat) menuBack();
+});
+$('title-screen').addEventListener('keydown', e => {
+  if (e.target === $('title-screen') && e.key === 'Enter') {
+    e.preventDefault();
+    mapOrigin = 'home';
+    showScreen('maps');
+    return;
+  }
+  if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  const buttons = [...$('title-screen').querySelectorAll('button')];
+  const next = Math.max(0, buttons.indexOf(document.activeElement)) + (e.key === 'ArrowDown' ? 1 : -1);
+  buttons[(next + buttons.length) % buttons.length].focus();
+});
+showScreen(params.has('room') || params.has('server') ? 'multiplayer' : 'home');
 const connection = navigator.connection;
 if (!connection?.saveData && !['slow-2g', '2g'].includes(connection?.effectiveType)) {
   window.addEventListener('load', () => {
@@ -344,7 +403,7 @@ async function start(mode, pickCharacter = chooseCharacter) {
       relays: params.get('relay') ? [params.get('relay')] : undefined,
       noP2P: params.has('nop2p'),
     } : {};
-    const buttons = ['create-room', 'join-room', 'play-bots', 'public-relay', 'private-relay', 'room-server', 'room'].map($);
+    const buttons = ['host-map', 'create-room', 'join-room', 'play-bots', 'public-relay', 'private-relay', 'room-server', 'room'].map($);
     buttons.forEach(button => { button.disabled = true; });
     try {
       await net.connect(room, testNet);
@@ -434,7 +493,7 @@ function leaveToMenu(msg = '') {
   if (document.pointerLockElement) document.exitPointerLock();
   $('pause').style.display = 'none'; $('hud').style.display = 'none'; $('menu').style.display = 'block';
   preview.setMap(selMap);
-  startPreview();
+  showScreen(msg ? 'multiplayer' : 'home');
   const url = new URL(location.href); url.searchParams.delete('room'); url.searchParams.delete('server'); history.replaceState(null, '', url);
   $('status').textContent = msg;
 }

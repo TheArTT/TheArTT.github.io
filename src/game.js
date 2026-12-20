@@ -52,6 +52,7 @@ export class Game {
     this.teamScore = { A: 0, B: 0 };
     this.rules = resolveRules(this.mode, opts.rules);
     this.simpleJump = opts.simpleJump === true;
+    this.blinkEnabled = opts.blinkEnabled !== false;
     this.match = { phase: 'warmup', t: MATCH.warmup, round: 1, winner: null, winnerTeam: null, killLimit: this.rules.limit, roundTime: this.rules.time };
     this.lastMatchSend = 0; this.lastStateSend = 0; this.lastRosterSend = 0;
     this.kicked = new Set();
@@ -340,7 +341,7 @@ export class Game {
     this._balanceTeams();
     this._onPhase('warmup');
     this.hud.announce(`${MODES[this.mode].name}`, `${this.map.info.name} · ${MODES[this.mode].blurb}`);
-    if (broadcast && this.net && this.isHost) { this.net.send('restart', { mp: this.mapId, mo: this.mode, ru: this.rules, sj: this.simpleJump }); this._sendMatch(); }
+    if (broadcast && this.net && this.isHost) { this.net.send('restart', { mp: this.mapId, mo: this.mode, ru: this.rules, sj: this.simpleJump, be: this.blinkEnabled }); this._sendMatch(); }
   }
 
   // ---------------------------------------------------------------- scene
@@ -860,8 +861,19 @@ export class Game {
     sfx.throw(p.isLocal ? null : p.ms ? p.ms.pos : p.rpos);
   }
 
+  _setBlinkEnabled(enabled) {
+    if (this.blinkEnabled === enabled) return;
+    this.blinkEnabled = enabled;
+    if (enabled) return;
+    for (const p of this.players.values()) {
+      if (p.blink) this._finishBlink(p, 0);
+      p.blinkCd = 0;
+      p.blinkReserve = false;
+    }
+  }
+
   blinkAction(p, yaw, pitch) {
-    if (!p.alive || (this.plant && this.plant.frozen)) return;
+    if (!this.blinkEnabled || !p.alive || (this.plant && this.plant.frozen)) return;
     if (this.carrying(p)) { if (p.isLocal) this.hud.notice('NO BLINKING WITH THE FLAG'); return; }
     if (p.blink && !p.blink.dead) { this.teleport(p); return; }
     if (p.blinkCd > 0) return;
@@ -1098,7 +1110,7 @@ export class Game {
   _updatePickups(player) {
     const [x, y, z] = player.ms.pos;
     for (const item of this.map.pickups) {
-      item.mesh.visible = item.ring.visible = this.time >= item.readyAt;
+      item.mesh.visible = item.ring.visible = (item.health || this.blinkEnabled) && this.time >= item.readyAt;
       if (!item.mesh.visible) continue;
       item.mesh.rotation.y = this.time * 2;
       item.mesh.position.y = item.y + 0.85 + Math.sin(this.time * 3) * 0.12;
@@ -1125,7 +1137,7 @@ export class Game {
     if (ph === 'warmup' || ph === 'play') {
       for (const item of this.map.pickups || []) {
         item.readyAt = 0;
-        item.mesh.visible = item.ring.visible = true;
+        item.mesh.visible = item.ring.visible = item.health || this.blinkEnabled;
       }
     }
     if (ph === 'warmup') {
@@ -1171,7 +1183,7 @@ export class Game {
   _sendMatch() {
     if (!this.net) return;
     this.lastMatchSend = this.time;
-    this.net.send('match', { ph: this.match.phase, t: r2(this.match.t), r: this.match.round, w: this.match.winner, wt: this.match.winnerTeam, kl: this.match.killLimit, rt: this.match.roundTime, rs: this.rules.respawn, bc: this.botCount, df: this.difficulty, mp: this.mapId, mo: this.mode, sj: this.simpleJump, ts: this.teamScore });
+    this.net.send('match', { ph: this.match.phase, t: r2(this.match.t), r: this.match.round, w: this.match.winner, wt: this.match.winnerTeam, kl: this.match.killLimit, rt: this.match.roundTime, rs: this.rules.respawn, bc: this.botCount, df: this.difficulty, mp: this.mapId, mo: this.mode, sj: this.simpleJump, be: this.blinkEnabled, ts: this.teamScore });
   }
 
   // ---------------------------------------------------------------- AFK box + kick
@@ -1276,6 +1288,7 @@ export class Game {
     net.on('match', (d, from) => {
       if (from !== this.hostId) return;
       this.simpleJump = d.sj === true;
+      this._setBlinkEnabled(d.be !== false);
       if ((d.mp && d.mp !== this.mapId) || (d.mo && d.mo !== this.mode)) this.applyMatchSettings(d.mp || this.mapId, d.mo || this.mode);
       const prev = this.match.phase;
       this.match.t = d.t; this.match.round = d.r; this.match.winner = d.w; this.match.winnerTeam = d.wt || null; this.match.killLimit = d.kl;
@@ -1345,6 +1358,7 @@ export class Game {
       this.explode(d.p, d.o);
     });
     net.on('blink', (d) => {
+      if (!this.blinkEnabled) return;
       const p = this.players.get(d.id);
       const col = p ? p.color : '#7ff8ff';
       this.effects.ring([d.a[0], d.a[1] + 1, d.a[2]], col);
@@ -1389,6 +1403,7 @@ export class Game {
     net.on('restart', (d, from) => {
       if (from !== this.hostId) return;
       this.simpleJump = d.sj === true;
+      this._setBlinkEnabled(d.be !== false);
       this.applyMatchSettings(d.mp, d.mo, false, d.ru || null);
     });
     net.on('host', (d, from) => this._onHostClaim(from, +d.age || 0));
@@ -1842,10 +1857,10 @@ export class Game {
     const reloading = this.time < L.reloadUntil;
     h.setVitals(L.hp, PLAYER.maxHealth, L.alive ? Math.hypot(L.ms.vel[0], L.ms.vel[2]) : 0, this.plant ? (L.alive ? (L.armour || 0) : (L.inv ? L.inv.armour : 0)) : null);
     h.setWeapon(L.weapon, W.name, L.mag[L.weapon] ?? 0, W.mag, reloading, this._reloadProgress(L));
-    const blinkActive = !!(L.blink && !L.blink.dead);
+    const blinkActive = this.blinkEnabled && !!(L.blink && !L.blink.dead);
     h.setAbilities({
       nades: L.nades, nadeMax: GRENADE.max, nadePct: L.nadeT / GRENADE.rechargeTime, nadeLeft: GRENADE.rechargeTime - L.nadeT, bought: !!this.plant,
-      blink: blinkActive ? 'active' : L.blinkCd > 0 ? 'cooldown' : 'ready', blinkPct: L.blinkCd / BLINK.cooldown, blinkCd: L.blinkCd, blinkReserve: L.blinkReserve,
+      blinkEnabled: this.blinkEnabled, blink: blinkActive ? 'active' : L.blinkCd > 0 ? 'cooldown' : 'ready', blinkPct: L.blinkCd / BLINK.cooldown, blinkCd: L.blinkCd, blinkReserve: L.blinkReserve,
       knifeReady: this.time >= L.nextMelee,
       parachuting: L.alive && L.ms.parachuting,
     });
@@ -1861,7 +1876,7 @@ export class Game {
     else if (L.alive && this.plant && this.plant.ph === 'buy' && this.panelOpen !== 'buy') prompt = `Press ${h.kb('buy')} to buy`;
     else if (L.alive) {
       if (blinkActive) prompt = `Press ${h.kb('blink')} to WARP to your disc`;
-      else if (L.blinkReserve && this.map.pickups?.some(i => !i.health && i.mesh.visible &&
+      else if (this.blinkEnabled && L.blinkReserve && this.map.pickups?.some(i => !i.health && i.mesh.visible &&
         Math.hypot(i.x - L.ms.pos[0], i.y - L.ms.pos[1], i.z - L.ms.pos[2]) < 1.5)) prompt = 'Blink reserve full';
       else if (L.ms.vel[1] < -9 && !L.afk && h.key('parachute') !== '—') prompt = `Hold ${h.kb('parachute')} for parachute`;
       else if (W.mag && L.mag[L.weapon] === 0 && !reloading) prompt = `Press ${h.kb('reload')} to reload`;

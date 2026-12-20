@@ -145,6 +145,8 @@ export class Hud {
     this._set('ab-nade-sub', 'text', a.nades > 0 ? `${a.nades} ready` : a.bought ? 'buy in the shop' : `recharging ${Math.ceil(a.nadeLeft)}s`);
     // blink
     const b = $('ab-blink');
+    b.hidden = !a.blinkEnabled;
+    this._cls($('abilities'), 'without-blink', !a.blinkEnabled);
     this._cls(b, 'ready', a.blink === 'ready'); this._cls(b, 'active', a.blink === 'active'); this._cls(b, 'empty', a.blink === 'cooldown');
     this._set('ab-blink', '--p', (a.blink === 'cooldown' ? Math.round(a.blinkPct * 100) : 0) + '%');
     this._set('ab-blink-sub', 'text', a.blink === 'active' ? 'Press again to warp' : a.blink === 'cooldown' ? `Cooldown ${Math.ceil(a.blinkCd)}s` : a.blinkReserve ? '2 charges ready' : 'Ready to throw');

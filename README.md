@@ -11,7 +11,7 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
 - **Fall damage** applies on every map. Drops up to 5 m are safe. Each additional meter costs about 10 HP. A late double jump or Blink can break a fall, and jump pads cushion landings.
 - **Weapons** include six primaries, three sidearms and the Arc Knife. The loadout shows close-range torso damage and full reload time. The Breacher-8 lists damage per pellet and loads one shell at a time.
 - **Hit zones** scale direct damage to 100% for the torso, 85% for legs, 75% for arms, 65% for hands and 60% for feet. Any gun headshot kills in one hit, even through armour. This includes single pellets and direct rocket hits. Splash damage cannot headshot. Spawn protection and friendly-fire rules still apply.
-- **Utility:** frag grenades (with knockback) and a blink disc you throw and then teleport to
+- **Utility:** frag grenades (with knockback) and a Blink disc you throw and then teleport to. The Blink setting lets the host disable the disc and its recharge crystals.
 - **Maps** (original layouts, built from classic arena-design principles):
   - **Maple Court:** two houses facing each other across a cul-de-sac, with staggered trucks, side yards and backyards for flanking, and trampolines up to the roofs.
   - **Sunstone:** a desert market town with three lanes (a long road, a mid street with an arch choke, and a covered bazaar) crossing at a central plaza, plus rooftops and walled team bases.

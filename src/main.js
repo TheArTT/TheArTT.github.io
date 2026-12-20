@@ -92,6 +92,7 @@ if (!mapOk(selMap, selMode)) selMap = PLANT_MAPS[0];
 $('map-sel').innerHTML = MAP_LIST.map(m => `<button type="button" class="mapbtn" data-map="${m.id}"><b>${m.name}</b><small>${m.size}</small></button>`).join('');
 $('pause-map-seg').innerHTML = MAP_LIST.map(m => `<button type="button" data-map="${m.id}">${m.name}</button>`).join('');
 let simpleJump = store.get('simpleJump', false) === true;
+let blinkEnabled = store.get('blinkEnabled', true) !== false;
 let pMap = selMap, pMode = selMode;
 // ---- match rules (time / score / respawn), remembered per mode
 const savedRules = store.get('rules', {});
@@ -152,6 +153,11 @@ function paintSel() {
     b.classList.toggle('on', active);
     b.setAttribute('aria-pressed', String(active));
   });
+  document.querySelectorAll('#blink-seg button').forEach(b => {
+    const active = (b.dataset.blink === 'on') === blinkEnabled;
+    b.classList.toggle('on', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
   const mi = MAP_LIST.findIndex(m => m.id === selMap);
   const title = $('win-title');
   if (title.textContent !== MAP_LIST[mi].name) title.textContent = MAP_LIST[mi].name;
@@ -190,6 +196,13 @@ $('jump-seg').addEventListener('click', (e) => {
   if (!b) return;
   simpleJump = b.dataset.jump === 'simple';
   store.set('simpleJump', simpleJump);
+  paintSel();
+});
+$('blink-seg').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  blinkEnabled = b.dataset.blink === 'on';
+  store.set('blinkEnabled', blinkEnabled);
   paintSel();
 });
 $('pause-map-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pMap = b.dataset.map; if (!mapOk(pMap, pMode)) { pMode = 'ffa'; pRules = rulesFor(pMode); } paintSel(); });
@@ -279,7 +292,7 @@ function commonOpts() {
   store.set('name', name);
   store.set('bots', +$('bots').value);
   store.set('difficulty', DIFFICULTIES[diffIdx]);
-  return { name, settings, bots: +$('bots').value, difficulty: DIFFICULTIES[diffIdx], map: selMap, mode: selMode, simpleJump, rules: rulesFor(selMode), loadout: { ...loadout }, onLoadout: (lo) => setMenuLoadout(lo),
+  return { name, settings, bots: +$('bots').value, difficulty: DIFFICULTIES[diffIdx], map: selMap, mode: selMode, simpleJump, blinkEnabled, rules: rulesFor(selMode), loadout: { ...loadout }, onLoadout: (lo) => setMenuLoadout(lo),
     panelCursor: (open) => { if (!game || (import.meta.hoptownTest && game.forceInput)) return; game.cursorFree = open; if (open) { if (document.pointerLockElement) document.exitPointerLock(); } else lock(); } };
 }
 

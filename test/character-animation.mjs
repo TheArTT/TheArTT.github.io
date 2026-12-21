@@ -12,7 +12,19 @@ globalThis.document = {
   createElement: () => ({ getContext: () => ({ transform() {}, fillRect() {}, fillText() {} }) }),
 };
 globalThis.ProgressEvent = class {};
-globalThis.fetch = async request => new Response(await readFile(new URL(request.url)));
+globalThis.self = globalThis;
+globalThis.createImageBitmap = async blob => {
+  assert.equal(blob.type, 'image/png');
+  const png = Buffer.from(await blob.arrayBuffer());
+  assert.equal(png.toString('ascii', 1, 4), 'PNG');
+  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+};
+const fetchBlob = globalThis.fetch;
+globalThis.fetch = async request => {
+  const url = new URL(request.url ?? request);
+  if (url.protocol === 'blob:') return fetchBlob(url);
+  return new Response(await readFile(url));
+};
 await loadCharacterModels();
 
 assert.deepEqual(CHARACTERS.map(({ id }) => id), ['scout', 'terrorist']);
@@ -32,14 +44,26 @@ for (const { id } of CHARACTERS) {
   assert.ok(avatar.importedModel, id);
   {
     const samples = new Map();
+    let blended = false, textured = false;
     avatar.root.traverse(mesh => {
       if (!mesh.isSkinnedMesh) return;
       const { skinIndex, skinWeight } = mesh.geometry.attributes;
+      if (mesh.material.map && mesh.geometry.attributes.uv) textured = true;
       for (let i = 0; i < skinIndex.count; i++) {
-        assert.equal(skinWeight.getX(i), 1);
+        let total = 0;
+        for (let k = 0; k < 4; k++) {
+          const weight = skinWeight.getComponent(i, k);
+          if (!weight) continue;
+          assert.ok(weight > 0 && skinIndex.getComponent(i, k) < avatar.skeleton.bones.length);
+          total += weight;
+        }
+        assert.ok(Math.abs(total - 1) < 1e-5);
+        if (skinWeight.getX(i) < 1) blended = true;
         samples.set(skinIndex.getX(i), () => mesh.getVertexPosition(i, new Vector3()));
       }
     });
+    assert.equal(blended, id === 'scout');
+    if (id === 'scout') assert.ok(textured, 'SWAT retains the face and sleeve details');
     assert.equal(samples.size, 11);
     const rest = new Map([...samples].map(([joint, sample]) => [joint, sample()]));
     pose({ crouched: true, pitch: 0.4 });
@@ -51,6 +75,14 @@ for (const { id } of CHARACTERS) {
     pose({});
     pose({ ads: 1 });
     assert.ok(avatar.gunPivot.position.y > 0.39);
+    if (id === 'scout') {
+      for (const pitch of [-0.5, 0, 0.5]) {
+        pose({ pitch, ads: 1 });
+        const hand = avatar.arms[1].el.localToWorld(new Vector3(0, -0.325, -0.055));
+        const grip = avatar.rifle.localToWorld(new Vector3(0, -0.09, 0.06));
+        assert.ok(hand.distanceTo(grip) < 0.05, 'SWAT keeps the rifle grip in hand while aiming');
+      }
+    }
     pose({ reload: 0.5 });
     assert.ok(avatar.gunPivot.rotation.z > 0.5);
     pose({ weapon: 'pistol' }, 1);

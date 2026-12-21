@@ -3,77 +3,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MODEL_FILES = {
-  scout: ['Scout-HD.glb', '8df5b4e2'],
+  scout: ['SWAT_Operator.glb', '2af548bd'],
   terrorist: ['CinderPro.glb', '02d9a8ae'],
 };
 
 let models = null;
 let loading = null;
-
-// Scout packs separate pieces into material meshes. Weld coincident
-// vertices for connectivity only, preserving the original normals and colors.
-function islands(geometry) {
-  const pos = geometry.attributes.position;
-  const parent = new Int32Array(pos.count);
-  const points = new Map();
-  for (let i = 0; i < pos.count; i++) {
-    const key = [pos.getX(i), pos.getY(i), pos.getZ(i)].join(',');
-    if (!points.has(key)) points.set(key, i);
-    parent[i] = points.get(key);
-  }
-  function root(i) {
-    while (parent[i] !== i) {
-      parent[i] = parent[parent[i]];
-      i = parent[i];
-    }
-    return i;
-  }
-  const indices = geometry.index.array;
-  for (let i = 0; i < indices.length; i += 3) {
-    const first = root(indices[i]);
-    parent[root(indices[i+1])] = first;
-    parent[root(indices[i+2])] = first;
-  }
-  const parts = new Map();
-  for (const index of indices) {
-    const key = root(index);
-    if (!parts.has(key)) parts.set(key, []);
-    parts.get(key).push(index);
-  }
-  return parts.values();
-}
-
-// Both uploads are in metres, standing at the origin and facing +Z.
-// Keep each piece rigid so seams, buckles and pads move with their limb.
-function jointFor({ x, y, z }) {
-  const side = x < 0 ? 0 : 2;
-  const width = Math.abs(x);
-  if (y > 1.5 && z < 0.21) return 2;
-  if (width > (y < 0.86 ? 0.28 : 0.235) && y > 0.7 && y < 1.47) {
-    return 7 + side + (y < 1.13 ? 1 : 0);
-  }
-  if (y < 0.84) return 3 + side + (y < 0.55 ? 1 : 0);
-  return y < 1.01 ? 0 : 1;
-}
-
-function skinScout(geometry) {
-  const position = geometry.attributes.position;
-  const joints = new Uint16Array(position.count * 4);
-  const weights = new Float32Array(position.count * 4);
-  const point = new THREE.Vector3();
-  const bounds = new THREE.Box3();
-  for (const piece of islands(geometry)) {
-    bounds.makeEmpty();
-    for (const i of piece) bounds.expandByPoint(point.fromBufferAttribute(position, i));
-    const joint = jointFor(bounds.getCenter(point));
-    for (const i of piece) {
-      joints[i * 4] = joint;
-      weights[i * 4] = 1;
-    }
-  }
-  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(joints, 4));
-  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4));
-}
 
 // CinderPro uses one rigid influence per vertex. After turning the model
 // toward -Z, its left limbs line up with the negative-X avatar joints.
@@ -116,8 +51,9 @@ function prepareModel(gltf, id) {
     const geometry = object.geometry.clone();
     geometry.applyMatrix4(object.matrixWorld);
     geometry.rotateY(Math.PI);
-    geometry.deleteAttribute('uv');
+    // SWAT ships with the avatar joint order, blended weights and textured details.
     if (id === 'terrorist') {
+      geometry.deleteAttribute('uv');
       retargetCinder(geometry, object.skeleton);
       // Batch the 23 solid colors by finish while retaining visor highlights.
       const colors = new Float32Array(geometry.attributes.position.count * 3);
@@ -130,8 +66,6 @@ function prepareModel(gltf, id) {
         finishes.set(material.roughness, finish);
       }
       material = finishes.get(material.roughness);
-    } else {
-      skinScout(geometry);
     }
     const attributes = Object.keys(geometry.attributes).sort().join(',');
     const key = `${material.uuid}|${attributes}|${geometry.index ? 'indexed' : 'unindexed'}`;

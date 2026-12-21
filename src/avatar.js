@@ -33,13 +33,13 @@ const POSE_KEYS = ['hipY', 'lean', 'side', 'twist', 'thL', 'thR', 'knL', 'knR', 
 
 // Z offsets for the trigger, support grip and weapon pivot (metres).
 const sidearmGrips = [-0.16, -0.19, -0.12];
-const swatGrips = {
+const weaponGrips = {
   rifle: [0.04, -0.11], smg: [-0.03, -0.15], shotgun: [-0.02, -0.14],
   sniper: [0.08, -0.10], atlas: [0, -0.15], bazooka: [-0.15, -0.19, -0.12],
   pistol: sidearmGrips, hcannon: sidearmGrips, wasp: sidearmGrips,
 };
 
-// SWAT's gloves are skinned to the forearms. Reach each grip in torso space
+// Both models' gloves are skinned to the forearms. Reach each grip in torso space
 // so the fingers stay with the weapon as it pitches, recoils and rolls.
 const down = new THREE.Vector3(0, -1, 0);
 const palm = new THREE.Vector3(0, -0.325, -0.055);
@@ -74,7 +74,6 @@ export class Avatar {
     this.root = new THREE.Group();
     this.body = group(this.root);                        // falls over on death
     this.importedModel = hasCharacterModel(character.id);
-    this.swat = this.importedModel && character.id === 'scout';
     const standardBody = !this.importedModel && character.id !== 'terrorist';
     this.hips = group(this.body, 0, 0.9, 0);
     if (standardBody) {
@@ -214,7 +213,7 @@ export class Avatar {
     const teal = mat('#35aeab');
     box(this.wasp, 0.071, 0.064, 0.25, teal, 0, 0.029, -0.24);
     box(this.wasp, 0.046, 0.158, 0.061, dark, 0, -0.048, -0.15);
-    this.knife = group(this.swat ? this.arms[1].el : this.gunPivot);
+    this.knife = group(this.importedModel ? this.arms[1].el : this.gunPivot);
     this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0.02, -0.56); this.gunPivot.add(this.muzzle);
 
 
@@ -222,7 +221,7 @@ export class Avatar {
     bakeVertexColors(this.root, VC_MAT, o => o.material.emissiveIntensity > 0 || o.material.metalness > 0.5);
     mergeByMaterial(this.root);
     this.knife.add(arcKnife());
-    if (this.swat) {
+    if (this.importedModel) {
       this.knife.position.copy(palm);
       this.knife.rotation.x = -0.85;
       this.knife.visible = false; // The portrait hides only the gun pivot.
@@ -420,8 +419,8 @@ export class Avatar {
       this.reloadPose = 0;
       this.head.rotation.z = 0;
     }
-    if (this.swat && !this.knife.visible && Object.hasOwn(swatGrips, st.weapon)) {
-      const [trigger, support, offset = -0.18] = swatGrips[st.weapon];
+    if (this.importedModel && !this.knife.visible && Object.hasOwn(weaponGrips, st.weapon)) {
+      const [trigger, support, offset = -0.18] = weaponGrips[st.weapon];
       this.gunPivot.position.z += offset;
       reachGrip(AR, this.gunPivot, 0.018, -0.09, trigger);
       // Let the support hand leave the gun for the existing reload motion.

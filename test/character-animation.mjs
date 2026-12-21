@@ -62,8 +62,8 @@ for (const { id } of CHARACTERS) {
         samples.set(skinIndex.getX(i), () => mesh.getVertexPosition(i, new Vector3()));
       }
     });
-    assert.equal(blended, id === 'scout');
-    if (id === 'scout') assert.ok(textured, 'SWAT retains the face and sleeve details');
+    assert.ok(blended, id + ' uses blended skin weights');
+    assert.ok(textured, id + ' retains its embedded texture and UVs');
     assert.equal(samples.size, 11);
     const rest = new Map([...samples].map(([joint, sample]) => [joint, sample()]));
     pose({ crouched: true, pitch: 0.4 });
@@ -75,13 +75,11 @@ for (const { id } of CHARACTERS) {
     pose({});
     pose({ ads: 1 });
     assert.ok(avatar.gunPivot.position.y > 0.39);
-    if (id === 'scout') {
-      for (const pitch of [-0.5, 0, 0.5]) {
-        pose({ pitch, ads: 1 });
-        const hand = avatar.arms[1].el.localToWorld(new Vector3(0, -0.325, -0.055));
-        const grip = avatar.rifle.localToWorld(new Vector3(0, -0.09, 0.06));
-        assert.ok(hand.distanceTo(grip) < 0.05, 'SWAT keeps the rifle grip in hand while aiming');
-      }
+    for (const pitch of [-0.5, 0, 0.5]) {
+      pose({ pitch, ads: 1 });
+      const hand = avatar.arms[1].el.localToWorld(new Vector3(0, -0.325, -0.055));
+      const grip = avatar.rifle.localToWorld(new Vector3(0, -0.09, 0.06));
+      assert.ok(hand.distanceTo(grip) < 0.05, id + ' keeps the rifle grip in hand while aiming');
     }
     pose({ reload: 0.5 });
     assert.ok(avatar.gunPivot.rotation.z > 0.5);

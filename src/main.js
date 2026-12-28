@@ -308,7 +308,10 @@ if (!connection?.saveData && !['slow-2g', '2g'].includes(connection?.effectiveTy
 const normRoom = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 $('room').value = normRoom(params.get('room'));
 const serverInput = $('room-server');
-serverInput.value = params.get('server') || '';
+// A room-only invite always points to Public Relay, even on a private host.
+const ownRelay = document.documentElement.hasAttribute('data-hoptown-relay')
+  && !params.has('room') && !params.has('local');
+serverInput.value = params.get('server') ?? (ownRelay ? `wss://${location.host}/rooms` : '');
 function selectRelay(usePrivate) {
   $('private-settings').hidden = !usePrivate;
   for (const button of [$('public-relay'), $('private-relay')]) {
@@ -320,7 +323,7 @@ function selectRelay(usePrivate) {
 }
 $('public-relay').onclick = () => selectRelay(false);
 $('private-relay').onclick = () => selectRelay(true);
-selectRelay(params.has('server'));
+selectRelay(params.has('server') || ownRelay);
 function readRelayAddress() {
   if ($('private-settings').hidden) return '';
   try {

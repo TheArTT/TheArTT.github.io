@@ -1,6 +1,6 @@
 # Hoptown
 
-A fast-movement multiplayer arena shooter that runs in the browser, built with Three.js. Play it at **https://fast-na-ana.github.io/hoptown/**
+A fast-movement multiplayer arena shooter that runs in the browser, built with Three.js. Play it at **https://theartt.github.io/** or [deploy your own server](#one-command-server-install).
 
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
@@ -34,9 +34,45 @@ A fast-movement multiplayer arena shooter that runs in the browser, built with T
 - **Multiplayer:** Choose Public Relay or connect to a self-hosted Private Relay. Create a room and share the link. See [How multiplayer works](#how-multiplayer-works) and the [Private Relay setup guide](#private-relay).
 - **Characters:** preview and choose Hopper, Rivet, Glitch, or Moss before spawning. The choice changes your appearance and carries over to your next match.
 
+## One-command server install
+
+Run this on a dedicated Ubuntu 22.04+ or Debian 12+ VPS with systemd, Snap support and a stable public IPv4 address. Allow inbound **TCP 80 and 443** in your provider firewall. Both ports must be free on first install. The installer opens them in UFW if active. Port 8765 stays on loopback.
+
+The command runs [the installer](install.sh) from this repository's main branch as root. The `--agree-tos` flag accepts the [Let's Encrypt Subscriber Agreement](https://letsencrypt.org/repository/). Omit `sudo` if logged in as root.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/TheArTT/TheArTT.github.io/main/install.sh | sudo bash -s -- --agree-tos
+```
+
+If curl or CA certificates are missing, use this single command instead.
+
+```bash
+sudo bash -ec 'set -o pipefail; apt-get update && apt-get install -y curl ca-certificates && curl -fsSL https://raw.githubusercontent.com/TheArTT/TheArTT.github.io/main/install.sh | bash -s -- --agree-tos'
+```
+
+The installer looks up your IPv4 address through ipify with AWS as a fallback. To skip detection, append `--host play.example.com` or `--host YOUR_PUBLIC_IP` to the installer arguments. For a domain, point its A record at your server first and remove any conflicting AAAA record.
+
+Open the printed HTTPS link and choose **Multiplayer → Host a Game**. Private Relay is already selected. Pick a map, open Game Setup, and create the room. Press **Esc → Copy Invite Link** to invite friends. Anyone with the room code can join.
+
+### Operations and troubleshooting
+
+- Rerun the same command to update from main. The installer remembers your address, reuses valid certificates and rolls back failed activation. Updates restart the relay and disconnect active rooms.
+- Nginx serves the prebuilt game and forwards `/rooms` to the systemd relay. Certbot renews certificates automatically and reloads Nginx. Keep port 80 reachable for renewal.
+- The installer checks HTTPS and exchanges a message between two local clients. Visit `https://YOUR_PUBLIC_IP/healthz` from another network to check external access. If issuance fails, verify port 80, DNS and the detected address before retrying.
+- APT installs Python, pip and venv. The relay uses the bundled [websockets 16.0 portable wheel](https://pypi.org/project/websockets/16.0/) with its SHA-256 verified before use. If pip fails twice, the installer extracts this pure-Python package into a clean virtual environment. No PyPI connection or Node.js installation is needed on the VPS. GitHub, APT, the Snap Store and Let's Encrypt must be reachable.
+
+```bash
+sudo systemctl status hoptown nginx snap.certbot.renew.timer
+sudo journalctl -u hoptown -f
+sudo systemctl restart hoptown
+sudo /snap/bin/certbot renew --dry-run
+```
+
+For a standalone relay with an existing game website, follow [Private Relay](#private-relay) below.
+
 ## How multiplayer works
 
-The game is a static site. Public Relay is the default. Players connect through WebRTC and public relays.
+The game is a static site. Public Relay is the default on GitHub Pages. Players connect through WebRTC and public relays.
 
 ```mermaid
 flowchart LR
@@ -185,6 +221,8 @@ Add `?local=1` to the URL to test multiplayer between tabs of the same browser w
 When replacing a playable character GLB, regenerate its compressed copy with `gzip -n -9c model.glb > model.glb.gz`. Update the revision in [character-models.js](src/character-models.js) to the first eight characters from `sha256sum model.glb.gz` so browsers fetch the new asset. Keep the original GLB for browsers without gzip decompression support.
 
 ### Tests
+
+Run `bash test/deploy-python.sh` on Ubuntu or Debian with python3-venv to test installation and forced pip failure. Run `GAME_URL=https://YOUR_PUBLIC_IP/ node test/deploy.mjs` to create a test room on your server and join it from a second browser tab.
 
 Run `node test/damage.mjs` to check hit zones, damage, shot timing and reloads for all nine guns without a browser.
 

@@ -15,10 +15,10 @@ import { STAIR_LOG } from '../mapkit.js';
 export const MAPS = { maple, sunstone, drill, saltworks, glasshouse, switchyard, oasis, summit, pier, city, jungle };
 export const MAP_LIST = Object.values(MAPS).map(map => map.info);
 
-export function buildMap(id, world, scene) {
+export function buildMap(id, world, scene, quality) {
   const m = MAPS[id] || MAPS.maple;
   STAIR_LOG.length = 0;
-  const built = m.build(world, scene);
+  const built = m.build(world, scene, quality);
   built.stairs = STAIR_LOG.slice();
   built.id = m.info.id; built.info = m.info;
   return built;

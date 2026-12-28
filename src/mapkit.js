@@ -148,9 +148,10 @@ export function createKit(world) {
 
   const B = {
     rot: 0,
+    draw: true,
     box(min, max, mat, collide = true) {
       const [a, b] = tf(this.rot, min, max);
-      bucket(mat).addBox(a, b, (MAT_DEFS[mat] && MAT_DEFS[mat].uv) || 1);
+      if (this.draw) bucket(mat).addBox(a, b, (MAT_DEFS[mat] && MAT_DEFS[mat].uv) || 1);
       if (collide) world.add(a, b).mat = mat;
     },
     collider(min, max, tag, mat) { const [a, b] = tf(this.rot, min, max); const bx = world.add(a, b, tag); if (mat) bx.mat = mat; return bx; },
@@ -376,8 +377,9 @@ export function createKit(world) {
     for (const [name, bk] of Object.entries(buckets)) {
       const def = MAT_DEFS[name] || { color: '#ff00ff' };
       let map = null;
-      if (def.tex) { T = T || makeTextures(); map = T[def.tex]; }
-      if (def.dtex) { D = D || makeDesertTextures(); map = D[def.dtex]; }
+      const override = opts.material?.(name);
+      if (def.tex && !override) { T = T || makeTextures(); map = T[def.tex]; }
+      if (def.dtex && !override) { D = D || makeDesertTextures(); map = D[def.dtex]; }
       const mat = new THREE.MeshStandardMaterial({
         map, color: def.color || '#ffffff', roughness: name === 'glass' ? 0.2 : 0.88,
         metalness: name === 'metal' ? 0.15 : 0, emissive: def.emissive || '#000000', emissiveIntensity: def.emissive ? 0.8 : 0,
@@ -387,6 +389,7 @@ export function createKit(world) {
       if (name === 'afkglass') { mat.transparent = true; mat.opacity = 0.16; mat.roughness = 0.1; mat.depthWrite = false; }
       const rank = RANK[name] ?? 3;
       if (rank > 0) { mat.polygonOffset = true; mat.polygonOffsetFactor = -0.5 * rank; mat.polygonOffsetUnits = -2 * rank; }
+      mat.setValues(override);
       const mesh = new THREE.Mesh(bk.toGeometry(), mat);
       mesh.castShadow = !['grass', 'sand', 'asphalt', 'tile', 'glass', 'afkglass', 'water', 'roofsheet', 'skylight', 'corrugated', 'shellconc', 'slab'].includes(name);
       mesh.receiveShadow = true;

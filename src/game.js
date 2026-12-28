@@ -60,7 +60,7 @@ export class Game {
 
     this._setupScene();
     this.world = new World();
-    this.map = buildMap(this.mapId, this.world, this.scene);
+    this.map = buildMap(this.mapId, this.world, this.scene, this.settings.quality);
     this._applyEnv();
     this.effects = new Effects(this.scene);
     this._applyEnv();
@@ -158,9 +158,16 @@ export class Game {
     const e = this.map.env, u = this.sky.material.uniforms;
     u.top.value.set(e.top); u.mid.value.set(e.mid); u.bot.value.set(e.bot);
     this.scene.fog.color.set(e.fog);
+    this.scene.fog.near = e.fogNear ?? 45;
+    this.scene.fog.far = e.fogFar ?? 140;
+    this.sky.visible = !e.overcast;
+    this.hemi.intensity = e.hemiI ?? 1.25;
     this.hemi.color.set(e.hemiSky); this.hemi.groundColor.set(e.hemiGround);
     this.sun.color.set(e.sun); this.sun.intensity = e.sunI;
-    if (this.effects) this.effects.setAmbient(e.ambient || null, e.cloud || '#ffffff');
+    if (this.effects) {
+      this.effects.setAmbient(e.ambient || null, e.cloud || '#ffffff');
+      this.effects.cloudMesh.visible = !e.overcast;
+    }
   }
 
   // ---------------------------------------------------------------- teams
@@ -315,11 +322,10 @@ export class Game {
     if (rules || modeChanged) this.rules = resolveRules(this.mode, rules);
     if (mapChanged2) {
       this._builtMap = mapId;
-      this.scene.remove(this.map.group);
-      this.map.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); });
+      this._disposeMap();
       this.world = new World();
       this.brk.dispose();
-      this.map = buildMap(this.mapId, this.world, this.scene);
+      this.map = buildMap(this.mapId, this.world, this.scene, this.settings.quality);
       this._applyEnv();
       this.effects.clearHoles();
       this.minimap.rebuild();
@@ -1951,7 +1957,24 @@ export class Game {
     if (this.local.alive && !this.scoped) { r.clearDepth(); r.render(this.vm.scene, this.vm.camera); }
   }
 
+  _disposeMap() {
+    this.map.visual?.dispose();
+    this.scene.remove(this.map.group);
+    const materials = new Set(), textures = new Set();
+    this.map.group.traverse(o => {
+      o.geometry?.dispose();
+      if (o.isInstancedMesh) o.dispose();
+      if (o.material) for (const material of Array.isArray(o.material) ? o.material : [o.material]) {
+        materials.add(material);
+        if (material.map) textures.add(material.map);
+      }
+    });
+    for (const texture of textures) texture.dispose();
+    for (const material of materials) material.dispose();
+  }
+
   dispose() {
+    this._disposeMap();
     if (this.minimap) this.minimap.toggle(false);
     if (this.net) this.net.leave();
     this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });

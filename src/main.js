@@ -55,6 +55,7 @@ function applyQuality() {
   renderer.shadowMap.enabled = q !== 'low';
   renderer.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   if (game) {
+    game.map.visual?.setQuality(q);
     game.sun.castShadow = q !== 'low';
     const sm = q === 'high' ? 2048 : 1024;
     if (game.sun.shadow.mapSize.x !== sm) { game.sun.shadow.mapSize.set(sm, sm); if (game.sun.shadow.map) { game.sun.shadow.map.dispose(); game.sun.shadow.map = null; } }
@@ -229,7 +230,7 @@ const preview = new MenuPreview($('preview'), $('menu-backdrop'), $('preview-sta
 preview.mapId = selMap;
 paintSel();
 function startPreview() {
-  if (['maps', 'setup'].includes($('menu').dataset.screen) && !params.has('nopreview')) preview.start();
+  if (['maps', 'setup'].includes($('menu').dataset.screen) && !params.has('nopreview')) preview.start(settings.quality);
 }
 const menu = $('menu');
 const menuTitles = { maps: 'Choose map', setup: 'Game setup', multiplayer: 'Multiplayer', options: 'Options', controls: 'Controls' };
@@ -348,7 +349,18 @@ bindRange('fov', 'fov', v => Math.round(v));
 bindRange('volume', 'volume', v => Math.round(v * 100) + '%');
 const qSeg = $('quality-seg');
 const paintQ = () => qSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.quality));
-qSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; settings.quality = b.dataset.q; store.set('quality', settings.quality); paintQ(); applyQuality(); });
+qSeg.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || button.dataset.q === settings.quality) return;
+  settings.quality = button.dataset.q;
+  store.set('quality', settings.quality);
+  paintQ();
+  applyQuality();
+  if (preview.running && preview.mapId === 'summit') {
+    preview.stop();
+    preview.start(settings.quality);
+  }
+});
 paintQ();
 $('kblock').checked = !!store.get('kblock', true); $('kblock').onchange = () => store.set('kblock', $('kblock').checked);
 async function enterLockedFullscreen() {

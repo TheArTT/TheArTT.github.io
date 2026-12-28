@@ -15,8 +15,9 @@ export class MenuPreview {
     this.mapId = 'maple';
   }
 
-  start() {
+  start(quality = this.quality) {
     if (this.running) return;
+    this.quality = quality;
     if (this.used) { const c = this.canvas.cloneNode(false); this.canvas.replaceWith(c); this.canvas = c; }
     this.used = true;
     const r = this.createRenderer();
@@ -26,15 +27,17 @@ export class MenuPreview {
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.shadowMap.enabled = true;
+    const summit = this.mapId === 'summit';
+    r.shadowMap.enabled = !summit || this.quality !== 'low';
     const scene = this.scene = new THREE.Scene();
-    this.map = buildMap(this.mapId, new World(), scene);
+    this.map = buildMap(this.mapId, new World(), scene, this.quality);
     const e = this.map.env;
     scene.background = new THREE.Color(e.mid);
-    scene.fog = new THREE.Fog(e.fog, 60, 170);
-    scene.add(new THREE.HemisphereLight(e.hemiSky, e.hemiGround, 1.25));
+    scene.fog = new THREE.Fog(e.fog, e.fogNear ?? 60, e.fogFar ?? 170);
+    scene.add(new THREE.HemisphereLight(e.hemiSky, e.hemiGround, e.hemiI ?? 1.25));
     const sun = new THREE.DirectionalLight(e.sun, e.sunI);
-    sun.position.set(28, 44, 22); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+    const shadowSize = summit && this.quality === 'high' ? 2048 : 1024;
+    sun.position.set(28, 44, 22); sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize);
     Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 160 });
     sun.shadow.bias = -0.0006;
     scene.add(sun);
@@ -50,7 +53,10 @@ export class MenuPreview {
     this.t = Math.random() * 10;
     this.last = performance.now();
     this._resize();
-    let firstFrame = true;
+    let firstFrame = true, backdropDirty = true;
+    const assetLoad = this.map.visual?.whenReady();
+    let assetsReady = !assetLoad;
+    assetLoad?.then(() => { assetsReady = true; backdropDirty = true; });
     let visible = true;
     this.visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
     this.visibility.observe(this.canvas);
@@ -60,19 +66,20 @@ export class MenuPreview {
       if (!firstFrame && (!visible || now - this.last < 1000 / 30 - 1)) return;
       const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
       const resized = this._resize();
-      if (this.motion.matches && !firstFrame && !resized) return;
+      if (this.motion.matches && !firstFrame && !resized && !(backdropDirty && assetsReady)) return;
       if (!this.motion.matches) this.t += dt * 0.07;
       const R = this.map.preview.radius, cam = this.camera;
       cam.position.set(Math.cos(this.t) * R, this.map.preview.height + Math.sin(this.t * 1.7) * 3, Math.sin(this.t) * R);
-      cam.lookAt(0, 1.5, 0);
+      cam.lookAt(0, this.map.preview.targetY ?? 1.5, 0);
       for (const b of this.bots) {
         b.ph += dt;
         b.a.update(dt, { pos: b.pos, yaw: b.yaw + Math.sin(b.ph * 0.6) * 0.5, pitch: Math.sin(b.ph * 0.4) * 0.15, vel: [0, 0, 0], crouched: false, airborne: false, sliding: false, alive: true, weapon: 'rifle' });
       }
       this.renderer.render(this.scene, cam);
-      if (firstFrame) {
+      firstFrame = false;
+      if (backdropDirty && assetsReady) {
         this.captureBackdrop();
-        firstFrame = false;
+        backdropDirty = false;
       }
     };
     this.raf = requestAnimationFrame(loop);
@@ -120,7 +127,8 @@ export class MenuPreview {
     this.running = false;
     cancelAnimationFrame(this.raf);
     this.visibility.disconnect();
-    this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const m = o.material; (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose(); }); } });
+    this.map.visual?.dispose();
+    this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material) { const m = o.material; (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose(); }); } });
     this.renderer.dispose();
     this.renderer.forceContextLoss?.();
     this.renderer = null; this.scene = null; this._w = this._h = 0;

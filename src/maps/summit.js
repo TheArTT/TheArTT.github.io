@@ -1,7 +1,8 @@
 import { supplies } from './supplies.js';
-import * as THREE from 'three';
 import { createKit, buildNav, mirrorList } from '../mapkit.js';
-import { mergeByMaterial } from '../merge.js';
+import { summitMaterials, summitSky } from './summit-materials.js';
+import { summitGround, summitLandscape } from './summit-landscape.js';
+import { summitProps } from './summit-props.js';
 
 export const info = {
   id: 'summit', name: 'SUMMIT LINE', size: 'LARGE',
@@ -9,41 +10,14 @@ export const info = {
   tags: ['SKYBRIDGE', 'LODGES', 'PICKUPS'],
 };
 
-function skyline(group) {
-  const scenery = new THREE.Group();
-  const [stone, snow, pine] = ['#637994', '#eef7ff', '#20534a'].map(color =>
-    new THREE.MeshLambertMaterial({ color, flatShading: true }));
-  function cone(x, y, z, r, h, mat) {
-    const mesh = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mat);
-    mesh.position.set(x, y + h / 2, z);
-    scenery.add(mesh);
-  }
-  for (let i = 0; i < 24; i++) {
-    const a = i * Math.PI / 12, x = 81 * Math.cos(a), z = 84 * Math.sin(a);
-    const h = 32 + (i * 17 % 29);
-    cone(x, -9, z, 29, h, stone);
-    cone(x, h * 0.62 - 9, z, 11.3, h * 0.39, snow);
-  }
-  for (const sign of [-1, 1]) for (let i = 0; i < 32; i++) {
-    const h = 6 + (i * 7 % 9);
-    for (const [x, z] of [[sign * (42 + i % 4), i * 3 - 46], [i * 2.6 - 40, sign * (48 + i % 3)]]) {
-      cone(x, 0, z, 2.6, h * 0.8, pine);
-      cone(x, h * 0.36, z, 1.9, h * 0.64, pine);
-      cone(x, h * 0.65, z, 1.1, h * 0.36, snow);
-    }
-  }
-  mergeByMaterial(scenery);
-  group.add(scenery);
-}
-
-export function build(world, scene) {
+export function build(world, scene, quality = 'medium') {
   const K = createKit(world), { B } = K;
+  const materials = summitMaterials();
   const X = 38, Z = 44;
   B.box([-X, -0.5, -Z], [X, 0, Z], 'saltcrust');
   K.perimeter(X, Z, 30, 'shellconc', 2.5);
   B.visual([-6, 0.001, -28], [6, 0.012, 28], 'asphalt');
   B.box([-11, 3.55, -2.5], [11, 4, 2.5], 'metal');
-  for (const x of [-2, 2]) B.visual([x - 0.05, 13, -52], [x + 0.05, 13.1, 52], 'dark');
 
   for (const rot of [0, 2]) {
     B.rot = rot;
@@ -63,7 +37,9 @@ export function build(world, scene) {
     }
     B.visual([12, 0.001, -43], [37, 0.012, -34], 'slab');
     for (let x = 13; x <= 36; x += 3) B.visual([x, 0.013, -42], [x + 0.15, 0.024, -36], 'white');
+    B.draw = false;
     K.car([28.4, 0, -42], [30.6, 0, -37.5], 'z', rot ? 'truckRed' : 'carBlue');
+    B.draw = true;
     for (let z = -22; z < -15; z++) B.visual([26, 0.001, z], [31, 0.018, z + 0.45], 'hazard');
 
     // Tram terminal with paired gates, clerestory and a central ticket booth.
@@ -73,7 +49,16 @@ export function build(world, scene) {
       for (let x = -12; x < 13; x += 2) B.visual([x - 0.87, 4.6, z - 0.04], [x + 0.87, 5.85, z + 0.49], 'glass');
     }
     B.box([-13.5, 6, -36], [13.5, 6.45, -25.5], 'roofsheet');
-    B.visual([-13.4, 6.45, -35.9], [13.4, 6.6, -25.6], 'white');
+    B.visual([-13.4, 6.45, -35.9], [13.4, 6.6, -25.6], 'summitRoofSnow');
+    for (const z of [-35, -27]) {
+      for (const x of [-9,-4,4,9]) B.visual([x - .09, 0, z - .048], [x + .09, 4.12, z + .495], 'truss');
+      for (let x = -11; x <= 11; x += 2) {
+        B.visual([x - .035, 4.52, z - .06], [x + .035, 5.92, z + .51], 'truss');
+      }
+    }
+    for (const x of [-12.5, -4.25, 4.25, 12.5]) B.visual(
+      [x - .07, 5.71, -35.4], [x + .07, 6.01, -26], 'truss');
+    B.visual([-13.5, 6.14, -36.04], [13.5, 6.25, -35.94], 'steel');
     B.box([-2, 0, -32], [2, 1.2, -30], body);
     B.box([-2, 1.2, -32], [2, 2.55, -30], 'glass');
     B.box([-2.2, 2.55, -32.2], [2.2, 2.85, -29.8], 'truss');
@@ -96,22 +81,42 @@ export function build(world, scene) {
     B.visual([-10, 4.85, -2.5], [10, 4.94, -2.22], paint);
     for (let x = -9; x <= 9; x += 2) B.visual([x, 3.65, -2.55], [x + 0.35, 4.82, -2.5], 'steel');
     K.pad([-1, 0, -9], [1, 0.25, -7], [0, 16, 6]);
+    B.draw = false;
     K.car([-5, 0, -16], [-2.7, 0, -11.5], 'z', 'carYellow');
+    B.draw = true;
 
     // Timber lodge, four entrances and open windows overlooking the site.
     for (const z of [-26, -11]) K.wall('x', z, z + 0.4, -31, -17, 0, 4.5,
       [[-29, -27, 1.05, 3], [-26, -22, 0, 3.4], [-21, -19, 1.05, 3]], 'wood');
     for (const x of [-31, -17.4]) K.wall('z', x, x + 0.4, -25.6, -11, 0, 4.5, [[-20, -16, 0, 3.3]], 'wood');
     B.box([-31.7, 4.5, -26.7], [-16.3, 4.85, -10], 'truss');
-    B.visual([-31.6, 4.85, -26.6], [-16.4, 5.05, -10.1], 'white');
+    B.visual([-31.6, 4.85, -26.6], [-16.4, 5.05, -10.1], 'summitRoofSnow');
     B.box([-30, 4.85, -24], [-28.8, 7, -22.8], 'brick');
     B.visual([-31.5, 3.6, -10.6], [-16.5, 4.3, -10.5], paint);
+    for (const z of [-26, -11]) {
+      for (const x of [-31,-29,-27,-26,-22,-21,-19,-17]) {
+        const y = [-29,-27,-21,-19].includes(x) ? 1.05 : 0;
+        B.visual([x - .065, y, z - .055], [x + .065, 4.48, z + .455], 'truss');
+      }
+      B.visual([-31, 3.4, z - .05], [-17, 3.51, z + .45], 'truss');
+    }
+    for (const x of [-30.7, -27.4, -23.9, -20.4, -17.3]) {
+      B.visual([x - .09, 4.29, -26.05], [x + .09, 4.54, -10.88], 'wood');
+    }
+    B.visual([-31.7, 4.57, -10.07], [-16.3, 4.69, -9.96], 'steel');
+    B.visual([-31.03, .15, -10.99], [-30.92, 4.62, -10.87], 'steel');
     B.visual([-31, 0.001, -26], [-17, 0.01, -10.6], 'pallet');
+    for (const x of [-28, -20]) {
+      B.visual([x - .15, 4.38, -23.6], [x + .15, 4.5, -12.4], 'truss');
+      B.visual([x - .11, 4.36, -21.2], [x + .11, 4.38, -15.1], 'lamp');
+    }
     for (const x of [-29, -20]) B.box([x, 0, -15], [x + 1.5, 1.2, -12], 'crate');
 
     // Freight yard, striped loading bays and staggered cover.
+    B.draw = false;
     K.truck(17, -23, 'corrugated', rot ? 'carBlue' : 'truckRed');
     K.truck(-29, -36, body);
+    B.draw = true;
     for (const [x, z] of [[9, -19], [27, -32], [28, -15], [-14, -10], [-36, -5]]) {
       B.box([x, 0, z], [x + 3, 3, z + 7], body);
       for (const y of [0.1, 2.75]) B.visual([x - 0.06, y, z - 0.06], [x + 3.06, y + 0.15, z + 7.06], 'truss');
@@ -138,8 +143,35 @@ export function build(world, scene) {
   row(-12, [-35, -24, -15, -8, 0, 6, 15, 24, 34]);
   row(-7, [-35, -24, -19, -8, -4, 5, 10, 16, 21, 27, 34]);
   const afkSpawns = K.afkBox(35);
-  const { group, padRings } = K.finalize(scene);
-  skyline(group);
+  const { group, padRings } = K.finalize(scene, { material: materials.material });
+  for (const mesh of group.children) {
+    if (mesh.name.startsWith('map-')) materials.bind(mesh, mesh.name.slice(4));
+  }
+  group.add(summitSky());
+  const landscapeQuality = summitLandscape(group, materials);
+  summitGround(group);
+  const props = summitProps(group, materials);
+  for (const rot of [0, 2]) {
+    const body = rot ? 'contB' : 'contA';
+    props.car(rot, 29.5, -39.75, 2.2, 4.5, rot ? '#865047' : '#546a7c');
+    props.car(rot, -3.85, -13.75, 2.3, 4.5, '#a79159');
+    props.truck(rot, 17, -23, 'corrugated', rot ? '#536b7d' : '#874d42');
+    props.truck(rot, -29, -36, body, '#874d42');
+    props.fittings(rot);
+  }
+  const propsQuality = props.finish();
+  const visual = {
+    whenReady: materials.whenReady,
+    setQuality(level) {
+      materials.setQuality(level);
+      landscapeQuality(level);
+      propsQuality(level);
+    },
+    dispose() {
+      materials.dispose();
+    },
+  };
+  visual.setQuality(quality);
   const pickups = supplies(group, {
     healthSpots: mirrorList([[-24, 0, -18], [21, 0, -9]]),
     blinkSpots: mirrorList([[0, 0, -19], [6, 4, 0]]),
@@ -149,7 +181,7 @@ export function build(world, scene) {
   const north = [-9, -6, -3, 0, 3, 6, 9].map(x => [x, 0, -40]);
   const south = north.map(([x, y, z]) => [-x, y, -z]);
   return {
-    group, padRings, pickups, nav, afkSpawns,
+    group, padRings, pickups, nav, afkSpawns, visual,
     spawns: mirrorList([...north, [-34, 0, -31], [34, 0, -18], [-19, 0, -18], [15, 0, -12]]),
     teamSpawns: { A: north, B: south }, flags: { A: [0, 0, -40], B: [0, 0, 40] },
     plant: { attack: north, defend: south, sites: [
@@ -157,9 +189,9 @@ export function build(world, scene) {
       { id: 'B', min: [24, -0.1, -3], max: [30, 2, 3], mark: [27, 0, 0] },
     ] },
     bounds: { minY: -15 }, mmCeiling: 4.5, mmBounds: { minX: -X, maxX: X, minZ: -Z, maxZ: Z },
-    env: { top: '#3978bd', mid: '#aed8f5', bot: '#edf6ff', fog: '#d2e6f5',
-      hemiSky: '#e7f2ff', hemiGround: '#abb9cd', sun: '#fff2db', sunI: 2.2,
-      ambient: 'motes', dust: '#ffffff', cloud: '#ffffff' },
-    preview: { radius: 55, height: 32 },
+    env: { top: '#a0afb7', mid: '#bcc8cd', bot: '#c6cfd2', fog: '#b3c0c6',
+      fogNear: 43, fogFar: 180, overcast: true, hemiI: 2.45,
+      hemiSky: '#dce4ec', hemiGround: '#adb2b4', sun: '#edf0f2', sunI: 1.16, dust: '#d2d3cf' },
+    preview: { radius: 57, height: 34, targetY: 7 },
   };
 }

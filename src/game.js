@@ -160,13 +160,13 @@ export class Game {
     this.scene.fog.color.set(e.fog);
     this.scene.fog.near = e.fogNear ?? 45;
     this.scene.fog.far = e.fogFar ?? 140;
-    this.sky.visible = !e.overcast;
+    this.sky.visible = !e.overcast && !e.customSky;
     this.hemi.intensity = e.hemiI ?? 1.25;
     this.hemi.color.set(e.hemiSky); this.hemi.groundColor.set(e.hemiGround);
     this.sun.color.set(e.sun); this.sun.intensity = e.sunI;
     if (this.effects) {
       this.effects.setAmbient(e.ambient || null, e.cloud || '#ffffff');
-      this.effects.cloudMesh.visible = !e.overcast;
+      this.effects.cloudMesh.visible = !e.overcast && !e.customSky;
     }
   }
 

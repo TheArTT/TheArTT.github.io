@@ -27,8 +27,8 @@ export class MenuPreview {
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    const summit = this.mapId === 'summit';
-    r.shadowMap.enabled = !summit || this.quality !== 'low';
+    const qualityPresets = this.mapId === 'summit' || this.mapId === 'maple';
+    r.shadowMap.enabled = !qualityPresets || this.quality !== 'low';
     const scene = this.scene = new THREE.Scene();
     this.map = buildMap(this.mapId, new World(), scene, this.quality);
     const e = this.map.env;
@@ -36,7 +36,7 @@ export class MenuPreview {
     scene.fog = new THREE.Fog(e.fog, e.fogNear ?? 60, e.fogFar ?? 170);
     scene.add(new THREE.HemisphereLight(e.hemiSky, e.hemiGround, e.hemiI ?? 1.25));
     const sun = new THREE.DirectionalLight(e.sun, e.sunI);
-    const shadowSize = summit && this.quality === 'high' ? 2048 : 1024;
+    const shadowSize = qualityPresets && this.quality === 'high' ? 2048 : 1024;
     sun.position.set(28, 44, 22); sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize);
     Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 160 });
     sun.shadow.bias = -0.0006;
@@ -128,7 +128,18 @@ export class MenuPreview {
     cancelAnimationFrame(this.raf);
     this.visibility.disconnect();
     this.map.visual?.dispose();
-    this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material) { const m = o.material; (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose(); }); } });
+    const geometries = new Set(), materials = new Set(), textures = new Set();
+    this.scene.traverse(o => {
+      if (o.isInstancedMesh) o.dispose();
+      if (o.geometry) geometries.add(o.geometry);
+      if (o.material) for (const material of Array.isArray(o.material) ? o.material : [o.material]) {
+        materials.add(material);
+        if (material.map) textures.add(material.map);
+      }
+    });
+    for (const geometry of geometries) geometry.dispose();
+    for (const texture of textures) texture.dispose();
+    for (const material of materials) material.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss?.();
     this.renderer = null; this.scene = null; this._w = this._h = 0;

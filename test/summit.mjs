@@ -58,7 +58,7 @@ try {
     let disposed = false;
     road.addEventListener('dispose', () => { disposed = true; });
     g.applyMatchSettings('maple', 'ffa');
-    check(disposed && g.sky.visible && g.scene.fog.far === 140, 'Summit resources or atmosphere leaked');
+    check(disposed && !g.sky.visible && g.map.group.getObjectByName('maple-clear-sky'), 'Summit resources or atmosphere leaked');
     g.applyMatchSettings('summit', 'ffa');
     check(!g.sky.visible && g.scene.fog.far === 180, 'Summit atmosphere did not return');
     return detailCounts;

@@ -140,18 +140,19 @@ export function rasterRect(c, hx, hz, yaw, step = 0.25) {
   return out;   // [x0, x1, z0, z1]
 }
 
-export function createKit(world) {
+export function createKit(world, { uv = {} } = {}) {
   let T = null, D = null;
   const buckets = {};
   const bucket = (m) => buckets[m] || (buckets[m] = new GeoBucket());
   const canopies = [], palms = [], hills = [], domeList = [];
+  const scale = mat => uv[mat] ?? MAT_DEFS[mat]?.uv ?? 1;
 
   const B = {
     rot: 0,
     draw: true,
     box(min, max, mat, collide = true) {
       const [a, b] = tf(this.rot, min, max);
-      if (this.draw) bucket(mat).addBox(a, b, (MAT_DEFS[mat] && MAT_DEFS[mat].uv) || 1);
+      if (this.draw) bucket(mat).addBox(a, b, scale(mat));
       if (collide) world.add(a, b).mat = mat;
     },
     collider(min, max, tag, mat) { const [a, b] = tf(this.rot, min, max); const bx = world.add(a, b, tag); if (mat) bx.mat = mat; return bx; },
@@ -163,17 +164,17 @@ export function createKit(world) {
     },
     visual(min, max, mat) { this.box(min, max, mat, false); },
     // rotated box: centre c, half-extents h, yaw (radians). Point symmetry keeps yaw, mirrors the centre.
-    obox(c, h, yaw, mat, collide = true) {
+    obox(c, h, yaw, mat, collide = true, visualMat = mat) {
       const cc = tp(this.rot, c);
       if (this.rot === 'mz') yaw = -yaw;
-      bucket(mat).addOBox(cc, h, yaw, (MAT_DEFS[mat] && MAT_DEFS[mat].uv) || 1);
+      if (this.draw) bucket(visualMat).addOBox(cc, h, yaw, scale(visualMat));
       if (collide) for (const [x0, x1, z0, z1] of rasterRect(cc, h[0], h[2], yaw)) world.add([x0, cc[1] - h[1], z0], [x1, cc[1] + h[1], z1], 'angled').mat = mat;
     },
     p(p) { return tp(this.rot, p); },
   };
 
   // wall along X (thickness along Z) or along Z, with rectangular openings [s0, s1, y0, y1]
-  function wall(axis, t0, t1, s0, s1, y0, y1, openings, mat, sill = 'trim') {
+  function wall(axis, t0, t1, s0, s1, y0, y1, openings, mat, sill = 'trim', inside) {
     const cuts = new Set([s0, s1]);
     for (const o of openings) { cuts.add(Math.max(s0, Math.min(s1, o[0]))); cuts.add(Math.max(s0, Math.min(s1, o[1]))); }
     const cs = [...cuts].sort((a, b) => a - b);
@@ -198,6 +199,12 @@ export function createKit(world) {
         const e = 0.004;
         if (axis === 'x') { B.collider([a, p, t0], [b, q, t1], undefined, mat); B.visual([a - e, p, t0], [b + e, q, t1], mat); }
         else { B.collider([t0, p, a], [t1, q, b], undefined, mat); B.visual([t0, p, a - e], [t1, q, b + e], mat); }
+        if (inside) {
+          const t = inside === '+' ? t1 : t0;
+          const lo = t - (inside === '+' ? .002 : .008), hi = t + (inside === '+' ? .008 : .002);
+          if (axis === 'x') B.visual([a, p, lo], [b, q, hi], 'interior');
+          else B.visual([lo, p, a], [hi, q, b], 'interior');
+        }
       }
     }
     if (sill) for (const o of openings) {
@@ -253,11 +260,12 @@ export function createKit(world) {
 
   // Hollow box truck parked at an angle: walk in through the open back or the kerb-side door,
   // peek through the window slot on the far side. Local u = length (cab at +u), w = width.
-  function atruck(cx, cz, yaw, cabMat = 'truckRed', stripe = 'orange', bodyMat = 'cream') {
+  function atruck(cx, cz, yaw, cabMat = 'truckRed', stripe = 'orange', bodyMat = 'cream', customCab = false) {
     const cs = Math.cos(yaw), sn = Math.sin(yaw);
     const P = (u0, u1, w0, w1, y0, y1, mat, collide = true) => {
       const uc = (u0 + u1) / 2, wc = (w0 + w1) / 2;
-      B.obox([cx + uc * cs - wc * sn, (y0 + y1) / 2, cz + uc * sn + wc * cs], [(u1 - u0) / 2, (y1 - y0) / 2, (w1 - w0) / 2], yaw, mat, collide);
+      const visualMat = customCab && mat === bodyMat ? 'truckShell' : mat;
+      B.obox([cx + uc * cs - wc * sn, (y0 + y1) / 2, cz + uc * sn + wc * cs], [(u1 - u0) / 2, (y1 - y0) / 2, (w1 - w0) / 2], yaw, mat, collide, visualMat);
     };
     const U0 = -3.7, U1 = 1.5, WI = 1.13, WO = 1.25, FL = 0.48, TOP = 3.05;
     // chassis + floor (solid to the ground so nobody shoots under it)
@@ -282,6 +290,8 @@ export function createKit(world) {
     P(-1.0, 0.1, -1.5, -WO, 0, 0.22, 'dark');
     P(0.4, 1.3, 0.15, 1.05, FL, FL + 0.9, 'crate');                       // crate inside: crouch cover
     // cab + hood
+    const draw = B.draw;
+    if (customCab) B.draw = false;
     P(1.6, 3.05, -1.15, 1.15, 0.22, 2.5, cabMat);
     P(3.05, 3.8, -1.12, 1.12, 0.22, 1.55, cabMat);
     P(2.95, 3.07, -1.0, 1.0, 1.6, 2.35, 'glass', false);
@@ -291,6 +301,7 @@ export function createKit(world) {
     P(1.6, 1.75, 1.15, 1.45, 1.6, 1.9, 'dark', false); P(1.6, 1.75, -1.45, -1.15, 1.6, 1.9, 'dark', false); // mirrors
     // wheels
     for (const u of [-3.0, -2.05, 2.9]) for (const ws of [-1, 1]) P(u - 0.45, u + 0.45, ws > 0 ? 1.12 : -1.38, ws > 0 ? 1.38 : -1.12, 0, 0.9, 'dark', false);
+    B.draw = draw;
   }
 
   // Visual-only backdrop beyond the play area: far ground, a ring of buildings, trees and hills.
@@ -332,7 +343,7 @@ export function createKit(world) {
 
   function tree(p, h = 3.6) {
     B.box([p[0] - 0.3, 0 + p[1], p[2] - 0.3], [p[0] + 0.3, h + p[1], p[2] + 0.3], 'trunk');
-    canopies.push(tp(B.rot, [p[0], p[1] + h + 1.0, p[2]]));
+    if (B.draw) canopies.push(tp(B.rot, [p[0], p[1] + h + 1.0, p[2]]));
   }
   function palm(p, h = 5.2) {
     B.box([p[0] - 0.22, p[1], p[2] - 0.22], [p[0] + 0.22, p[1] + h, p[2] + 0.22], 'trunk');
@@ -417,9 +428,9 @@ export function createKit(world) {
       }
       const nut = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 0), frondMat); nut.position.set(p[0], p[1], p[2]); group.add(nut);
     }
-    const hillMat = new THREE.MeshStandardMaterial({ color: opts.hill || '#7fa36a', roughness: 1, flatShading: true });
+    const hillMat = new THREE.MeshStandardMaterial({ color: opts.hill || '#7fa36a', roughness: 1, flatShading: !opts.smoothHills });
     for (const [x, z, r, h] of hills) {
-      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), hillMat);
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, opts.smoothHills ? 3 : 1), hillMat);
       m.scale.set(r, h, r * 0.8); m.position.set(x, -h * 0.15, z); group.add(m);
     }
     const domeMat = new THREE.MeshStandardMaterial({ color: opts.dome || '#e8d7b5', roughness: 0.8, flatShading: true });

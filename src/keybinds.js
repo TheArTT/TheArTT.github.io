@@ -18,6 +18,7 @@ export const ACTIONS = [
   { id: 'quickknife', label: 'Quick knife', code: 'KeyV', def: ['KeyV'] },
   { id: 'use', label: 'Inspect · plant · defuse', code: 'KeyF', def: ['KeyF'] },
   { id: 'buy', label: 'Buy menu / loadout', code: 'KeyB', def: ['KeyB'] },
+  { id: 'points', label: 'Points shop', code: 'KeyP', def: ['KeyP'] },
   { id: 'drop', label: 'Drop the charge', code: 'KeyX', def: ['KeyX'] },
   { id: 'scores', label: 'Scoreboard', code: 'Tab', def: ['Tab'] },
   { id: 'map', label: 'Big map', code: 'KeyM', def: ['KeyM'] },
@@ -38,6 +39,7 @@ export function loadBinds(stored) {
     if (b.blink[1] === 'KeyE') b.blink.pop();
     if (ACTIONS.some(a => a.id !== 'parachute' && b[a.id].includes('KeyE'))) b.parachute = [];
   }
+  if (!Array.isArray(stored?.points) && ACTIONS.some(a => a.id !== 'points' && b[a.id].includes('KeyP'))) b.points = [];
   return b;
 }
 

@@ -370,15 +370,17 @@ export function createKit(world, { uv = {} } = {}) {
   }
 
   function perimeter(x, z, h, mat, wallH = 2.4) {
+    // Keep boosted jumps from clearing the perimeter from elevated terrain.
+    const top = Math.max(h, 55);
     const r = B.rot; B.rot = 0;
     B.box([-x - 0.3, 0, -z - 0.3], [x + 0.3, wallH, -z], mat);
     B.box([-x - 0.3, 0, z], [x + 0.3, wallH, z + 0.3], mat);
     B.box([-x - 0.3, 0, -z], [-x, wallH, z], mat);
     B.box([x, 0, -z], [x + 0.3, wallH, z], mat);
-    world.add([-x - 1, 0, -z - 1], [x + 1, h, -z - 0.3], 'invisible');
-    world.add([-x - 1, 0, z + 0.3], [x + 1, h, z + 1], 'invisible');
-    world.add([-x - 1, 0, -z - 1], [-x - 0.3, h, z + 1], 'invisible');
-    world.add([x + 0.3, 0, -z - 1], [x + 1, h, z + 1], 'invisible');
+    world.add([-x - 1, 0, -z - 1], [x + 1, top, -z - 0.3], 'invisible');
+    world.add([-x - 1, 0, z + 0.3], [x + 1, top, z + 1], 'invisible');
+    world.add([-x - 1, 0, -z - 1], [-x - 0.3, top, z + 1], 'invisible');
+    world.add([x + 0.3, 0, -z - 1], [x + 1, top, z + 1], 'invisible');
     B.rot = r;
   }
 

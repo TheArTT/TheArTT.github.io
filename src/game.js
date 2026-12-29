@@ -17,7 +17,8 @@ import { Hud } from './hud.js';
 import { sfx, setListener } from './audio.js';
 import { Bot, BOT_NAMES } from './bots.js';
 import { PlantMode } from './plant.js';
-import { loadoutHtml, LOADOUT_KEYS } from './panels.js';
+import { loadoutHtml, pointsShopHtml, LOADOUT_KEYS } from './panels.js';
+import { EXTRA_BLINK, EXTRA_FRAG, EXTRA_HP, EXTRA_SPEED, pointsForKill, POINT_ITEMS } from './point-shop.js';
 
 // sheet materials bullets go through (with reduced damage)
 const PENETRABLE = new Set(['plywood', 'drywall', 'bglass']);
@@ -42,6 +43,9 @@ export class Game {
     this.botCount = opts.bots ?? 5;
     this.difficulty = opts.difficulty || 'medium';
     this.nextProjId = 1;
+    this.deathSerial = 0;
+    this.pointPurchaseSerial = 0;
+    this.usedPointTokens = new Set();
     this.acc = 0;
     this.input = { keys: new Set(), pressed: new Set(), mouseL: false, mouseR: false, clickL: false, dx: 0, dy: 0 };
     this.view = { yaw: 0, pitch: 0, recoil: 0, recoilYaw: 0, shake: 0, land: 0, roll: 0, fovKick: 0, ads: 0, step: 0 };
@@ -140,6 +144,14 @@ export class Game {
   }
   _panelPick(i) {
     const L = this.local;
+    if (this.panelOpen === 'points') {
+      const item = POINT_ITEMS[i];
+      if (!item || !this.canBuyPointItem(L, item)) return;
+      const request = { id: item.id, previous: L.pointItems[item.id]?.token ?? null, life: L.life };
+      if (this.isHost) this._buyPointItem(L, request);
+      else this.net.send('pointbuy', request, this.hostId);
+      return;
+    }
     if (this.panelOpen === 'buy' && this.plant) { this.plant.buy(L, i); return; }
     if (this.panelOpen !== 'loadout') return;
     const w = LOADOUT_KEYS[i]; if (!w) return;
@@ -148,6 +160,110 @@ export class Game {
     this.setLoadout(L, next);
     if (this.opts.onLoadout) this.opts.onLoadout(next);
     this.hud.setSlots(this.ownedWeapons(L));
+  }
+
+  canBuyPointItem(p, item) {
+    return !!p && !p.isBot && p.alive && !p.afk && this.match.phase === 'play' &&
+      (!this.plant || ['buy', 'live', 'planted'].includes(this.plant.ph)) &&
+      p.points >= item.cost && (p.pointItems[item.id]?.used ?? true) &&
+      (item !== EXTRA_HP || p.hp < EXTRA_HP.health) &&
+      (item !== EXTRA_BLINK || this.blinkEnabled) &&
+      (item !== EXTRA_SPEED || (!this.plant?.frozen && this._speedBoostLeft(p) === 0)) &&
+      (!item.cap || this._reserveCount(p, item.id) < item.cap);
+  }
+
+  _buyPointItem(p, request) {
+    const item = POINT_ITEMS.find(entry => entry.id === request?.id);
+    if (!item || !this.canBuyPointItem(p, item)) return;
+    const previous = p.pointItems[item.id];
+    if (request.previous !== (previous?.token ?? null)) return;
+    const instant = item === EXTRA_HP;
+    const timed = item === EXTRA_SPEED;
+    if ((instant || timed) && request.life !== p.life) return;
+    p.points -= item.cost;
+    const grant = { token: this.selfId + ':' + ++this.pointPurchaseSerial, used: instant || timed || !!item.cap };
+    if (instant || timed) grant.life = p.life;
+    if (timed) grant.until = now() + item.duration;
+    if (item.cap) {
+      grant.series = previous?.series ?? grant.token;
+      grant.bought = (previous?.bought ?? 0) + 1;
+      grant.spent = previous?.spent ?? 0;
+    }
+    p.pointItems[item.id] = grant;
+    if (instant && p.isLocal) this._applyExtraHp(grant);
+    if (this.net) this._sendRoster();
+  }
+
+  _applyExtraHp(grant) {
+    const p = this.local;
+    if (!grant || grant.life !== p.life || !p.alive || this.usedPointTokens.has(grant.token)) return;
+    // The local client owns damage and healing. An approved purchase applies once to this life.
+    this.usedPointTokens.add(grant.token);
+    p.hp = EXTRA_HP.health;
+  }
+
+  _pointItemReady(id) {
+    const grant = this.local.pointItems[id];
+    return !!grant && !grant.used && !this.usedPointTokens.has(grant.token);
+  }
+
+  _speedBoostLeft(p) {
+    const grant = p.pointItems[EXTRA_SPEED.id];
+    return p.alive && !p.afk && this.match.phase === 'play' && grant?.life === p.life
+      ? Math.max(0, grant.until - now()) : 0;
+  }
+
+  _reserveSpent(p, id, grant) {
+    const pending = p.isLocal ? this.localReserveUses?.[id] : null;
+    return pending?.series === grant.series ? Math.max(grant.spent, pending.spent) : grant.spent;
+  }
+
+  _reserveCount(p, id) {
+    const grant = p.pointItems[id];
+    return grant ? Math.max(0, grant.bought - this._reserveSpent(p, id, grant)) : 0;
+  }
+
+  _spendReserve(p, id) {
+    if (!p.isLocal || this._reserveCount(p, id) === 0) return false;
+    const grant = p.pointItems[id];
+    this.localReserveUses ??= {};
+    this.localReserveUses[id] = { series: grant.series, spent: this._reserveSpent(p, id, grant) + 1 };
+    this._syncPointUses();
+    return true;
+  }
+
+  _confirmPointUse(p, use) {
+    const item = POINT_ITEMS.find(entry => entry.id === use?.id);
+    if (!item) return;
+    const grant = p?.pointItems[item.id];
+    if (!grant) return;
+    if (item.cap) {
+      if (grant.series !== use.series || !Number.isSafeInteger(use.spent) ||
+          use.spent <= grant.spent || use.spent > grant.bought) return;
+      grant.spent = use.spent;
+    } else {
+      if (grant.used || grant.token !== use.token) return;
+      grant.used = true;
+    }
+    if (this.net) this._sendRoster();
+  }
+
+  _sendPointUse(use) {
+    if (this.isHost) this._confirmPointUse(this.local, use);
+    else this.net.send('pointuse', use, this.hostId);
+  }
+
+  // Retry until the host's roster acknowledges the use. This also covers a host change in flight.
+  _syncPointUses() {
+    for (const [id, grant] of Object.entries(this.local.pointItems)) {
+      if (grant.series) {
+        const spent = this._reserveSpent(this.local, id, grant);
+        if (spent > grant.spent) this._sendPointUse({ id, series: grant.series, spent });
+        continue;
+      }
+      if (grant.used || !this.usedPointTokens.has(grant.token)) continue;
+      this._sendPointUse({ id, token: grant.token });
+    }
   }
   _botLoadout(bot) {
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -428,11 +544,12 @@ export class Game {
       id, name, color, isBot, isLocal, owner, team: this.teams ? selected.team : null, character: selected.id,
       ms: (isLocal || (isBot && owner === this.selfId)) ? makeMoveState([0, 0, 0]) : null,
       prevPos: [0, 0, 0], rpos: [0, -50, 0], rvel: [0, 0, 0], rc: false, rg: true, snaps: [],
-      yaw: 0, pitch: 0, hp: PLAYER.maxHealth, alive: false, respawnAt: 0, protectUntil: 0,
+      yaw: 0, pitch: 0, hp: PLAYER.maxHealth, life: 0, alive: false, respawnAt: 0, protectUntil: 0,
       weapon: 'rifle', mag: Object.fromEntries(GUNS.map(w => [w, WEAPONS[w].mag])), reloadUntil: 0, nextShot: 0, bloom: 0,
       loadout: { ...DEFAULT_LOADOUT }, pendingLoadout: null,
       nades: GRENADE.max, nadeT: 0, blinkCd: 0, blinkReserve: false, blink: null, nextMelee: 0, afk: false,
       kills: 0, deaths: 0, score: 0, streak: 0, best: 0, wins: 0, lastHurt: -99, lastSeen: now(), killedBy: null,
+      points: 0, pointItems: {}, lastDeathSerial: 0,
       avatar: null,
     };
     if (!isLocal) {
@@ -482,11 +599,13 @@ export class Game {
     const s = scored[Math.floor(Math.random() * Math.min(3, scored.length))].s;
     const spot = findFreeSpot(this.world, s) || s;
     p.ms.padLaunchY = null;
+    p.ms.bigJumpRising = false;
     p.ms.jumpCooldown = 0;
     p.ms.pos[0] = spot[0]; p.ms.pos[1] = spot[1]; p.ms.pos[2] = spot[2];
     p.ms.parachuting = false;
     p.ms.vel = [0, 0, 0]; p.ms.onGround = false; p.ms.sliding = false; p.ms.crouching = false; p.ms.height = PLAYER.height;
     p.prevPos = [...p.ms.pos];
+    p.life++;
     p.hp = PLAYER.maxHealth; p.alive = true; p.protectUntil = p.afk ? Infinity : this.plant ? 0 : this.time + PLAYER.spawnProtect;
     if (p.pendingLoadout && !this.plant) { p.loadout = p.pendingLoadout; p.pendingLoadout = null; }
     for (const w of GUNS) p.mag[w] = WEAPONS[w].mag;
@@ -811,16 +930,26 @@ export class Game {
     victim.hp = 0;
     victim.respawnAt = this.plant ? Infinity : this.time + this.rules.respawn;
     if (victim.blink) { victim.blink.dead = true; victim.blink = null; }
-    const msg = { v: victim.id, k: killerId, w: weapon, h: head ? 1 : 0, p: this.posOf(victim).map(r2) };
+    const msg = { v: victim.id, k: killerId, w: weapon, h: head ? 1 : 0, p: this.posOf(victim).map(r2), seq: ++this.deathSerial };
+    if (weapon === 'charge' && this.plant) msg.chargeRound = this.plant.round;
     if (this.net) this.net.send('death', msg);
     this.onDeath(msg);
   }
 
-  onDeath(msg) {
-    const v = this.players.get(msg.v);
-    if (!v) return;
+  onDeath(msg, from = this.selfId) {
+    const v = this.players.get(msg?.v);
+    if (!v || v.owner !== from) return;
+    if (msg.seq !== undefined) {
+      if (!Number.isSafeInteger(msg.seq) || msg.seq <= v.lastDeathSerial) return;
+      v.lastDeathSerial = msg.seq;
+    }
     v.alive = false;
     const k = msg.k && msg.k !== msg.v ? this.players.get(msg.k) : null;
+    const chargeKill = msg.w === 'charge' && this.plant?.ch.s === 'blown' && msg.chargeRound === this.plant.round;
+    const pointKiller = chargeKill ? this.players.get(this.plant.ch.planter) : k;
+    const earnsPoints = pointKiller && !pointKiller.isBot && !pointKiller.afk && !v.afk && this.isEnemy(pointKiller, v) &&
+      this.match.phase === 'play' && (chargeKill || !this.plant || this.plant.ph === 'live' || this.plant.ph === 'planted');
+    const points = earnsPoints ? pointsForKill(msg.w, msg.h) : 0;
     v.deaths++; v.streak = 0; v.killedBy = k ? k.id : null;
     if (msg.p) this.effects.burst([msg.p[0], msg.p[1] + 1, msg.p[2]], 40, v.color, 5, 0.8);
     if (k) {
@@ -836,13 +965,21 @@ export class Game {
       if (WEAPONS[msg.w]) this.hud.hitmarker(!!msg.h, true);
       sfx.kill();
       const cash = this.plant && v.team && k.team !== v.team && (this.plant.ph === 'live' || this.plant.ph === 'planted');
-      this.hud.killPop(cash ? `+$${msg.w === 'knife' ? PLANT.knifeKill : PLANT.kill}` : `+${MATCH.scoreKill + (msg.h ? MATCH.scoreHeadshotBonus : 0)}`, !!msg.h);
+      const reward = cash ? `+$${msg.w === 'knife' ? PLANT.knifeKill : PLANT.kill}` : `+${MATCH.scoreKill + (msg.h ? MATCH.scoreHeadshotBonus : 0)}`;
+      this.hud.killPop(points ? `${reward} · +${points} PT` : reward, !!msg.h);
       if (STREAKS[k.streak]) { this.hud.announce(STREAKS[k.streak], `${k.streak} kill streak`); sfx.streak(); }
+    } else if (points && pointKiller.isLocal) {
+      sfx.kill();
+      this.hud.killPop(`+${points} PT`, false);
     }
     if (v.isLocal) { this.deathCam = { from: [...v.ms.pos], killer: k ? k.id : null, t: 0 }; }
     this.minimap.onDeath(v, msg.p);
     if (this.plant) this.plant.onDeath(v, k, msg.w, msg.p);
     if (this.mode === 'tdm' && k && this.isEnemy(k, v) && this.match.phase === 'play') this.teamScore[k.team]++;
+    if (this.isHost && points) {
+      pointKiller.points += points;
+      if (this.net) this._sendRoster();
+    }
     if (this.isHost && this.match.phase === 'play') {
       if (this.mode === 'ffa' && k && this.match.killLimit && k.kills >= this.match.killLimit) this._endRound();
       if (this.mode === 'tdm' && k && this.match.killLimit && this.teamScore[k.team] >= this.match.killLimit) this._endRound();
@@ -851,9 +988,14 @@ export class Game {
 
   // ---------------------------------------------------------------- utility
   throwGrenade(p, yaw, pitch) {
-    if (!p.alive || p.nades <= 0 || this.match.phase === 'end' || (this.plant && this.plant.frozen)) return;
-    p.nades--;
-    if (this.plant && p.inv) p.inv.nades = p.nades;
+    if (!p.alive || this.match.phase === 'end' || (this.plant && this.plant.frozen)) return;
+    const extra = p.nades <= 0;
+    if (extra) {
+      if (!this._spendReserve(p, EXTRA_FRAG.id)) return;
+    } else {
+      p.nades--;
+      if (this.plant && p.inv) p.inv.nades = p.nades;
+    }
     const d = this.forward(yaw, pitch);
     const eye = this.eyeOf(p);
     const vel = p.ms ? p.ms.vel : p.rvel;
@@ -863,7 +1005,7 @@ export class Game {
     const pr = this.spawnProjectile({ id, kind: 'nade', owner: p.id, pos, vel: v, fuse: GRENADE.fuse, auth: true });
     // local thrower: the grenade leaves the viewmodel hand ~0.1 s in; hide the world copy until then (spawn is not delayed)
     if (p.isLocal) { pr.hideT = 0.1; pr.mesh.visible = false; this.vm.throwItem('nade'); }
-    if (this.net) this.net.send('nade', { id, o: p.id, p: pos.map(r2), v: v.map(r2) });
+    if (this.net) this.net.send('nade', { id, o: p.id, p: pos.map(r2), v: v.map(r2), extra: extra || undefined });
     sfx.throw(p.isLocal ? null : p.ms ? p.ms.pos : p.rpos);
   }
 
@@ -882,7 +1024,10 @@ export class Game {
     if (!this.blinkEnabled || !p.alive || (this.plant && this.plant.frozen)) return;
     if (this.carrying(p)) { if (p.isLocal) this.hud.notice('NO BLINKING WITH THE FLAG'); return; }
     if (p.blink && !p.blink.dead) { this.teleport(p); return; }
-    if (p.blinkCd > 0) return;
+    if (p.blinkCd > 0) {
+      if (!this._spendReserve(p, EXTRA_BLINK.id)) return;
+      p.blinkCd = 0;
+    }
     const d = this.forward(yaw, pitch);
     const eye = this.eyeOf(p);
     const pos = [eye[0] + d[0] * 0.4, eye[1] + d[1] * 0.4 - 0.1, eye[2] + d[2] * 0.4];
@@ -910,6 +1055,8 @@ export class Game {
     if (!spot) { if (p.isLocal) this.hud.notice('BLINK BLOCKED'); return; }
     const from = [...p.ms.pos];
     p.ms.padLaunchY = null;
+    if (p.ms.bigJumpRising) p.ms.vel[1] = Math.min(p.ms.vel[1], MOVE.jumpVel);
+    p.ms.bigJumpRising = false;
     p.ms.pos[0] = spot[0]; p.ms.pos[1] = spot[1]; p.ms.pos[2] = spot[2];
     p.prevPos = [...p.ms.pos];
     p.ms.vel[1] = Math.max(p.ms.vel[1], 1.5);
@@ -1147,7 +1294,13 @@ export class Game {
       }
     }
     if (ph === 'warmup') {
-      for (const p of this.players.values()) { p.kills = 0; p.deaths = 0; p.score = 0; p.streak = 0; p.best = 0; p.caps = 0; }
+      if (this.panelOpen === 'points') this.setPanel(null);
+      this.usedPointTokens.clear();
+      this.localReserveUses = null;
+      for (const p of this.players.values()) {
+        p.kills = 0; p.deaths = 0; p.score = 0; p.streak = 0; p.best = 0; p.caps = 0;
+        p.points = 0; p.pointItems = {};
+      }
       this.teamScore = { A: 0, B: 0 };
       if (this.plant) this.plant.resetMatch();
       if (this.flags) for (const t of ['A', 'B']) { const f = this.flags[t]; f.state = 'home'; f.carrier = null; f.pos = [...this.map.flags[t]]; f.dropT = 0; }
@@ -1160,7 +1313,7 @@ export class Game {
     else if (ph === 'play') {
       sfx.go();
       const M = MODES[this.mode], L = this.match.killLimit;
-      const goal = L ? `first to ${L} ${this.teams ? M.limitLabel : 'kills'}` : (this.match.roundTime ? 'most points at the buzzer' : 'no limits, endless');
+      const goal = L ? `first to ${L} ${M.limitLabel}` : (this.match.roundTime ? `most ${M.limitLabel} at the buzzer` : 'no limits, endless');
       this.hud.announce('FIGHT!', this.teams ? `${TEAMS[this.local.team || 'A'].name} · ${goal}` : goal.charAt(0).toUpperCase() + goal.slice(1));
     }
     if (ph === 'end') {
@@ -1289,6 +1442,25 @@ export class Game {
         [p.kills, p.deaths, p.score, p.streak, p.best, p.wins] = s;
         if (!p.isLocal) p.afk = !!s[6];
         if (validColor(s[8])) this._setPlayerColor(p, s[8]);
+        if (Number.isSafeInteger(s[9]) && s[9] >= 0) p.points = s[9];
+        if (s[10] && typeof s[10] === 'object') {
+          const previousSpeed = p.pointItems[EXTRA_SPEED.id];
+          p.pointItems = {};
+          for (const { id, cap } of POINT_ITEMS) {
+            const grant = s[10][id];
+            if (typeof grant?.token !== 'string' || typeof grant.used !== 'boolean') continue;
+            if (cap && (typeof grant.series !== 'string' || !Number.isSafeInteger(grant.bought) ||
+                !Number.isSafeInteger(grant.spent) || grant.spent < 0 || grant.bought < grant.spent ||
+                grant.bought - grant.spent > cap)) continue;
+            if (id === EXTRA_SPEED.id) {
+              if (!Number.isFinite(d.sentAt) || !Number.isFinite(grant.until) || !Number.isSafeInteger(grant.life)) continue;
+              // Convert the host deadline to this client's clock without restarting an existing boost.
+              const until = now() + Math.max(0, Math.min(EXTRA_SPEED.duration, grant.until - d.sentAt));
+              p.pointItems[id] = { ...grant, until: previousSpeed?.token === grant.token ? Math.min(until, previousSpeed.until) : until };
+            } else p.pointItems[id] = grant;
+          }
+          if (p.isLocal) this._applyExtraHp(p.pointItems[EXTRA_HP.id]);
+        }
       }
     });
     net.on('match', (d, from) => {
@@ -1312,7 +1484,7 @@ export class Game {
       const t = this.players.get(d.t);
       if (t && this.ownsDamage(t)) this.damage(t, d.d, d.a, d.w, !!d.h, d.p);
     });
-    net.on('death', (d) => this.onDeath(d));
+    net.on('death', (d, from) => this.onDeath(d, from));
     net.on('spawn', (d) => {
       const p = this.players.get(d.id);
       if (p && !p.ms) { p.alive = true; p.snaps.length = 0; p.remoteParachute = false; p.rpos = [...d.p]; }
@@ -1340,7 +1512,7 @@ export class Game {
       sfx.shot(d.w, d.o);
     });
     net.on('nade', (d) => {
-      if (this.plant && this.isHost) { const o = this.players.get(d.o); if (o && o.inv) o.inv.nades = Math.max(0, o.inv.nades - 1); }
+      if (this.plant && this.isHost && !d.extra) { const o = this.players.get(d.o); if (o && o.inv) o.inv.nades = Math.max(0, o.inv.nades - 1); }
       this.spawnProjectile({ id: d.id, kind: 'nade', owner: d.o, pos: d.p, vel: d.v, fuse: GRENADE.fuse + 0.6, auth: false });
     });
     net.on('rocket', (d, from) => {
@@ -1403,6 +1575,8 @@ export class Game {
     net.on('pl', (d, from) => { if (from === this.hostId && this.plant && !this.isHost) this.plant.onNet(d); });
     net.on('pinv', (d, from) => { if (from === this.hostId && this.plant && !this.isHost) this.plant.onEcon(d); });
     net.on('buy', (d, from) => { if (this.isHost && this.plant) this.plant.hostBuy(this.players.get(from), d.i); });
+    net.on('pointbuy', (d, from) => { if (this.isHost) this._buyPointItem(this.players.get(from), d); });
+    net.on('pointuse', (d, from) => { if (this.isHost) this._confirmPointUse(this.players.get(from), d); });
     net.on('pdrop', (d, from) => { if (this.isHost && this.plant) this.plant.hostDrop(from); });
     net.on('pla', (d, from) => { if (this.isHost && this.plant) this.plant.hostAction(from, d.k, d.p); });
     net.on('plp', (d) => { const p = this.players.get(d.id); if (p) sfx.plantStart(this.posOf(p)); });
@@ -1461,6 +1635,7 @@ export class Game {
       used.add(p.color);
     }
     this._ensureBots();
+    this._syncPointUses();
     if (!initial && !was) { this.hud.feedText('You are now the host', '#ffd60a'); this._sendMatch(); this._sendRoster(true); }
     this._announceHost();
   }
@@ -1499,8 +1674,8 @@ export class Game {
     if (!this.net) return;
     this.lastRosterSend = this.time;
     const s = {};
-    for (const p of this.players.values()) s[p.id] = [p.kills, p.deaths, p.score, p.streak, p.best, p.wins, p.afk ? 1 : 0, p.team || 0, p.color];
-    this.net.send('roster', { bots: this.bots.map(b => [b.p.id, b.p.name, b.p.color, b.p.team || 0, b.p.character]), s });
+    for (const p of this.players.values()) s[p.id] = [p.kills, p.deaths, p.score, p.streak, p.best, p.wins, p.afk ? 1 : 0, p.team || 0, p.color, p.points, p.pointItems];
+    this.net.send('roster', { bots: this.bots.map(b => [b.p.id, b.p.name, b.p.color, b.p.team || 0, b.p.character]), s, sentAt: now() });
   }
 
   _reloadProgress(p) {
@@ -1511,11 +1686,12 @@ export class Game {
 
   _stateOf(p) {
     const m = p.ms;
-    return { id: p.id, p: m.pos.map(r2), v: m.vel.map(r2), y: r2(p.yaw), pi: r2(p.pitch), c: m.crouching ? 1 : 0, g: m.onGround ? 1 : 0, s: m.sliding ? 1 : 0, chute: m.parachuting && p.alive ? 1 : undefined, a: p.alive ? 1 : 0, w: p.weapon, reload: r2(this._reloadProgress(p)), shells: p.reloadUntil > this.time ? p.reloadShells : undefined, ads: p.isLocal ? r2(this.view.ads) : 0, hp: Math.round(p.hp), ar: Math.round(p.armour || 0) };
+    return { id: p.id, p: m.pos.map(r2), v: m.vel.map(r2), y: r2(p.yaw), pi: r2(p.pitch), c: m.crouching ? 1 : 0, g: m.onGround ? 1 : 0, s: m.sliding ? 1 : 0, chute: m.parachuting && p.alive ? 1 : undefined, a: p.alive ? 1 : 0, w: p.weapon, reload: r2(this._reloadProgress(p)), shells: p.reloadUntil > this.time ? p.reloadShells : undefined, ads: p.isLocal ? r2(this.view.ads) : 0, hp: Math.round(p.hp), life: p.life, ar: Math.round(p.armour || 0) };
   }
 
   _pushSnap(p, d) {
     p.lastSeen = now();
+    if (Number.isSafeInteger(d.life) && d.life >= p.life) p.life = d.life;
     p.snaps.push({ t: now(), p: d.p, y: d.y, pi: d.pi, c: d.c, g: d.g, v: d.v, s: d.s, chute: d.chute });
     if (p.snaps.length > 30) p.snaps.shift();
     if (d.a && !p.alive) p.alive = true;
@@ -1561,12 +1737,12 @@ export class Game {
     const sens = (this.settings.sens || 1) * 0.0022 * (this.view.ads > 0.5 ? WEAPONS[L.weapon].adsFov * 0.85 : 1);
     const inputActive = !this.chatOpen && ((!this.paused && (document.pointerLockElement != null || this.cursorFree)) || (import.meta.hoptownTest && this.forceInput));
     this.recoverRecoil(L, dt);
-    if (inputActive && L.alive) {
+    if (inputActive && L.alive && this.panelOpen !== 'points') {
       this.applyLook(-inp.dx * sens, -inp.dy * sens * (this.settings.invert ? -1 : 1));
     }
     const mdx = inp.dx, mdy = inp.dy;
     inp.dx = 0; inp.dy = 0;
-    const keys = inputActive ? inp.keys : new Set();
+    let keys = inputActive ? inp.keys : new Set();
     const pressed = inputActive ? inp.pressed : new Set();
 
     // aim includes recoil
@@ -1577,22 +1753,25 @@ export class Game {
     // --- panels (B): loadout picker, or the buy menu in plant mode
     if (pressed.has('KeyB')) {
       const want = this.plant ? (this.plant.ph === 'buy' && L.team ? 'buy' : null) : 'loadout';
-      this.setPanel(this.panelOpen ? null : want);
+      this.setPanel(this.panelOpen && this.panelOpen !== 'points' ? null : want);
       if (this.plant && !want) this.hud.notice('BUY MENU ONLY DURING BUY TIME');
     }
+    if (pressed.has('KeyP')) this.setPanel(this.panelOpen === 'points' ? null : 'points');
+    const shopping = this.panelOpen === 'points';
+    if (shopping) keys = new Set();
     if (this.panelOpen === 'buy' && (!this.plant || this.plant.ph !== 'buy')) this.setPanel(null);
     if (this.panelOpen) {
       for (let i = 1; i <= 9; i++) if (pressed.has('Digit' + i)) { this._panelPick(i - 1); pressed.delete('Digit' + i); }
 
     }
-    if (pressed.has('KeyX') && this.plant && L.alive) this.plant.drop(L);
+    if (!shopping && pressed.has('KeyX') && this.plant && L.alive) this.plant.drop(L);
     // --- plant / defuse hold (locks movement and shooting while held)
     const holding = this.plant && L.alive ? this.plant.updateLocal(dt, keys) : false;
     const frozen = !!(this.plant && this.plant.frozen);
 
     // --- local actions
-    const canAct = L.alive && !L.afk && this.match.phase !== 'end' && !holding;
-    const adsHeld = inputActive && inp.mouseR && L.alive && this.time >= L.reloadUntil && !WEAPONS[L.weapon].melee;
+    const canAct = L.alive && !L.afk && this.match.phase !== 'end' && !holding && !shopping;
+    const adsHeld = inputActive && !shopping && inp.mouseR && L.alive && this.time >= L.reloadUntil && !WEAPONS[L.weapon].melee;
     const adsRate = WEAPONS[L.weapon].scope ? 11 : 14;
     this.view.ads += ((adsHeld ? 1 : 0) - this.view.ads) * Math.min(1, dt * adsRate);
     if (Math.abs(this.view.ads - (adsHeld ? 1 : 0)) < 0.01) this.view.ads = adsHeld ? 1 : 0;
@@ -1659,11 +1838,14 @@ export class Game {
       mvIn.fwd = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
       mvIn.right = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
       mvIn.jump = keys.has('Space');
+      mvIn.bigJump = !L.afk && this.match.phase === 'play' && (!this.plant || this.plant.ph === 'live' || this.plant.ph === 'planted') &&
+        this._pointItemReady('bigJump');
       mvIn.parachute = !L.afk && keys.has('KeyE');
       mvIn.crouch = keys.has('ShiftLeft');
       mvIn.yaw = this.view.yaw;
       mvIn.ads = this.view.ads > 0.5;
       mvIn.speedMul = L.weapon === 'knife' ? KNIFE.speedMul : (WEAPONS[L.weapon].speedMul || 1);
+      if (this._speedBoostLeft(L) > 0) mvIn.moveBoost = EXTRA_SPEED.multiplier;
     } else if (L.alive) { mvIn.yaw = this.view.yaw; mvIn.crouch = holding; }
     this.acc += dt;
     let steps = 0;
@@ -1672,6 +1854,11 @@ export class Game {
       if (L.alive) {
         L.prevPos = [...L.ms.pos];
         stepMovement(L.ms, mvIn, SIM_DT, this.world, this.simpleJump);
+        if (L.ms.events.includes('bigJump')) {
+          mvIn.bigJump = false;
+          this.usedPointTokens.add(L.pointItems.bigJump.token);
+          this._syncPointUses();
+        }
         if (L.ms.events.includes('step') || (L.ms.onGround && L.ms.pos[1] - L.prevPos[1] > 0.08 && L.ms.pos[1] - L.prevPos[1] < 0.6)) {
           const dy = L.ms.pos[1] - L.prevPos[1];
           if (dy > 0.05) this.view.step = Math.max(-0.6, this.view.step - dy);
@@ -1711,6 +1898,10 @@ export class Game {
         if (this.isHost && this.bots.length) this.net.send('bs', this.bots.map(b => this._stateOf(b.p)));
       }
       if (this.isHost && this.time - this.lastRosterSend > 2) this._sendRoster();
+      if (!this.isHost && this.time - (this.lastPointUseSync || 0) > 1) {
+        this.lastPointUseSync = this.time;
+        this._syncPointUses();
+      }
       if (this.isHost && now() - (this.lastHostSend || 0) > 1) this._announceHost();
       if (now() - (this.lastHello || 0) > 3) { this.lastHello = now(); this._sendHello(); }
       if (!this.isHost && now() - this.hostHeard > 6) this._hostLost();      // host silent: take over / pick next
@@ -1761,7 +1952,7 @@ export class Game {
   _moveEvents(p) {
     const pos = p.isLocal ? null : p.ms.pos;
     for (const e of p.ms.events) {
-      if (e === 'jump') sfx.jump(pos);
+      if (e === 'jump' || e === 'bigJump') sfx.jump(pos);
       else if (e === 'djump') { sfx.djump(pos); this.effects.burst([p.ms.pos[0], p.ms.pos[1] + 0.1, p.ms.pos[2]], 12, '#ffffff', 2, 0.35, null, 2); }
       else if (e === 'land') {
         const amount = fallDamage(p.ms);
@@ -1859,14 +2050,16 @@ export class Game {
 
   _updateHud(dt, keys) {
     const L = this.local, h = this.hud;
+    const speedBoostLeft = this._speedBoostLeft(L);
     const W = WEAPONS[L.weapon];
     const reloading = this.time < L.reloadUntil;
     h.setVitals(L.hp, PLAYER.maxHealth, L.alive ? Math.hypot(L.ms.vel[0], L.ms.vel[2]) : 0, this.plant ? (L.alive ? (L.armour || 0) : (L.inv ? L.inv.armour : 0)) : null);
+    h.setSpeedBoost(speedBoostLeft);
     h.setWeapon(L.weapon, W.name, L.mag[L.weapon] ?? 0, W.mag, reloading, this._reloadProgress(L));
     const blinkActive = this.blinkEnabled && !!(L.blink && !L.blink.dead);
     h.setAbilities({
-      nades: L.nades, nadeMax: GRENADE.max, nadePct: L.nadeT / GRENADE.rechargeTime, nadeLeft: GRENADE.rechargeTime - L.nadeT, bought: !!this.plant,
-      blinkEnabled: this.blinkEnabled, blink: blinkActive ? 'active' : L.blinkCd > 0 ? 'cooldown' : 'ready', blinkPct: L.blinkCd / BLINK.cooldown, blinkCd: L.blinkCd, blinkReserve: L.blinkReserve,
+      nades: L.nades, nadeMax: GRENADE.max, nadePct: L.nadeT / GRENADE.rechargeTime, nadeLeft: GRENADE.rechargeTime - L.nadeT, bought: !!this.plant, extraFrag: this._reserveCount(L, EXTRA_FRAG.id),
+      blinkEnabled: this.blinkEnabled, blink: blinkActive ? 'active' : L.blinkCd > 0 ? 'cooldown' : 'ready', blinkPct: L.blinkCd / BLINK.cooldown, blinkCd: L.blinkCd, blinkReserve: L.blinkReserve, extraBlink: this._reserveCount(L, EXTRA_BLINK.id),
       knifeReady: this.time >= L.nextMelee,
       parachuting: L.alive && L.ms.parachuting,
     });
@@ -1874,6 +2067,7 @@ export class Game {
     h.setScope(!!this.scoped, this.time < L.nextShot);
     h.setLowHealth(L.alive && L.hp < 20, L.hp);
     h.setStreak(L.streak);
+    h.setPoints(L.points, this._pointItemReady('bigJump'));
     // contextual prompt
     let prompt = '', swb = null;
     const pAct = this.plant && L.alive ? this.plant.actionAvailable(L) : null;
@@ -1910,6 +2104,12 @@ export class Game {
     } else { h.setPlant(null); h.setMoney(null); h.setAction(null); }
     if (this.panelOpen === 'loadout') h.panel(loadoutHtml(L.loadout, L.pendingLoadout, false));
     else if (this.panelOpen === 'buy' && this.plant) h.panel(this.plant.buyHtml(L));
+    else if (this.panelOpen === 'points') h.panel(pointsShopHtml(L.points, POINT_ITEMS.map(item => ({
+      ...item, ready: this._pointItemReady(item.id), available: this.canBuyPointItem(L, item),
+      full: item === EXTRA_HP && L.hp >= EXTRA_HP.health,
+      detail: item === EXTRA_SPEED ? (speedBoostLeft > 0 ? `Active · ${Math.ceil(speedBoostLeft)}s` : this.plant?.frozen ? 'Available after buy time' : '') :
+        item === EXTRA_BLINK && !this.blinkEnabled ? 'Blink disabled' : item.cap ? `${this._reserveCount(L, item.id)}/${item.cap} stored` : '',
+    })), h.keys?.points ?? 'P'));
     else h.panel(null);
     h.setFlags(this.flags ? { A: this.flags.A, B: this.flags.B, names: (id) => { const c = this.players.get(id); return c ? c.name : ''; }, mine: L.team } : null);
     h.setAfk(!!L.afk);

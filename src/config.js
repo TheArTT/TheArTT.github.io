@@ -34,6 +34,8 @@ export const MOVE = {
   airControlFwd: 6,      // gentle forward air control so W-only still steers
   maxHorizSpeed: 17,
   jumpVel: 6.6,
+  bigJumpVel: 122,       // peaks at about 30 m after half a second at 120 Hz
+  bigJumpDecel: 244,
   simpleJumpCooldown: 0.35, // grounded time required between jumps
   doubleJumpVel: 6.2,
   doubleJumpBoost: 2.2,  // horizontal push in wish dir on double jump

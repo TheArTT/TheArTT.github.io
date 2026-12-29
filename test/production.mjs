@@ -40,6 +40,13 @@ try {
   await page.waitForSelector('#weapon .slot.on', { visible: true });
   await page.click('#game');
   await page.waitForFunction(() => document.pointerLockElement === document.querySelector('#game'));
+  await page.keyboard.press('p');
+  await page.waitForSelector('#panel .gp-points-grid', { visible: true });
+  assert.equal(await page.$eval('#points-balance', element => element.textContent), '0');
+  await page.waitForFunction(() => document.pointerLockElement === null);
+  await page.click('#panel .gp-close');
+  await page.waitForSelector('#panel', { hidden: true });
+  await page.waitForFunction(() => document.pointerLockElement === document.querySelector('#game'));
   await page.evaluate(() => {
     document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', bubbles: true }));
   });

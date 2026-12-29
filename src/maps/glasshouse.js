@@ -45,6 +45,8 @@ export function build(world, scene) {
     const paint = rot === 0 ? 'paintA' : 'paintB';
     B.box([-34, 0, -38], [34, 7, -37], 'plaster');
     B.box([-34, 0, -37], [-33, 7, 37], 'plaster');
+    B.collider([-34, 7, -38], [34, 55, -37], 'invisible');
+    B.collider([-34, 7, -37], [-33, 55, 37], 'invisible');
     B.visual([-8, 0, -26], [8, 0.015, -22], paint);
 
     // A service yard behind each base links the two outer walks.

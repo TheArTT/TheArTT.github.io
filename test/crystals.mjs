@@ -28,7 +28,7 @@ try {
       touch(first);
       check(p.blinkReserve && !first.mesh.visible && !first.ring.visible, 'store on ready');
       g._updateHud(0, new Set());
-      check(document.getElementById('ab-blink-sub').textContent.includes('2 ready'), 'HUD');
+      check(document.getElementById('ab-blink-sub').textContent === '2 charges ready', 'HUD');
       touch(second);
       check(second.mesh.visible && p.blinkReserve, 'reserve cap');
       blink();

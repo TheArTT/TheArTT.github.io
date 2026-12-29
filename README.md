@@ -209,6 +209,19 @@ Medium and Hard sit in between. Other parameters cover turn speed, spray control
 | E | Hold to deploy the parachute while falling. Release to resume free fall |
 | Q | Throw the blink disc. Press again to teleport to it |
 | Tab | Scoreboard |
+| P | Open the points shop |
+
+In every mode, enemy kills award 250 points with a knife, 200 for a headshot, 150 with explosives, or 100 otherwise. These rewards also apply to kills against bots. A direct rocket headshot earns the headshot reward. In Plant, the planter earns points for enemies killed by the charge. Points and unused purchases carry through deaths and Plant rounds and reset for a new match. Plant uses a separate balance to buy gear.
+
+Big Jump costs 500 points and boosts your next ground jump. You can hold one charge at a time. In open space it takes about half a second to rise 30 metres. A full drop is lethal unless you break your fall, for example by using the parachute.
+
+Extra HP costs 750 points and immediately brings you to 250 HP. Damage uses up the bonus, and ordinary healing stops at 100 HP. Respawning also returns you to 100 HP.
+
+Extra Blink costs 200 points per charge. You can store up to 10 and use them with your regular Blink key to throw a disc during cooldown. Unused charges carry through deaths and Plant rounds and reset when a new match starts.
+
+Extra Frag costs 250 points per grenade. You can store up to 10 extra grenades and throw them with your regular grenade key after your normal stock runs out. Unused extra grenades carry through deaths and Plant rounds and reset when a new match starts.
+
+Extra Speed costs 565 points and immediately boosts horizontal movement speed to 1.6× for 12 seconds. It ends on death and cannot stack. In Plant, you can buy it once the round goes live.
 
 ## Development
 ```

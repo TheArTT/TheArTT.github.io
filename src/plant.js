@@ -230,7 +230,7 @@ export class PlantMode {
       if (this.ph !== 'live' || this.ch.s !== 'carried' || this.ch.c !== id) return;
       const site = this.siteAt(pos, 0.6);
       if (!site) return;
-      this.ch = { s: 'planted', c: null, p: [r2(pos[0]), r2(pos[1]), r2(pos[2])], site };
+      this.ch = { s: 'planted', c: null, p: [r2(pos[0]), r2(pos[1]), r2(pos[2])], site, planter: id };
       this.planted = true; this.ph = 'planted'; this.t = PLANT.fuse;
       p.money = Math.min(PLANT.maxMoney, p.money + PLANT.plantBonus); this.econDirty = true;
       this._send('planted', id);

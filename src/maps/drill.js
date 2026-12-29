@@ -87,6 +87,7 @@ export function build(world, scene) {
   }
   for (const x of [-10, -3.5, 3.5, 10]) B.visual([x - 0.1, 12.6, -SHELL_L], [x + 0.1, 12.8, SHELL_L], 'truss');
   for (const [a, b, m] of [[-SHELL_W - 0.4, -9, 'roofsheet'], [-9, -6, 'skylight'], [-6, 6, 'roofsheet'], [6, 9, 'skylight'], [9, SHELL_W + 0.4, 'roofsheet']]) B.visual([a, 14, -SHELL_L - 0.4], [b, 14.3, SHELL_L + 0.4], m);
+  B.collider([-SHELL_W, 14, -SHELL_L], [SHELL_W, 14.3, SHELL_L], 'invisible');
   // hanging work lights over each lane
   for (const x of [-29, -10.5, 0, 10.5, 29]) for (const z of [-36, -22, -12, -4, 4, 12, 22, 36]) {
     B.visual([x - 0.6, 8.8, z - 0.2], [x + 0.6, 8.95, z + 0.2], 'lamp');

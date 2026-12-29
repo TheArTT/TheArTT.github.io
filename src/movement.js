@@ -7,7 +7,7 @@ export function makeMoveState(pos = [0, 0, 0]) {
     pos: [...pos], vel: [0, 0, 0],
     onGround: false, parachuting: false, height: PLAYER.height, crouching: false,
     sliding: false, slideTime: 0, slideCd: 0, slideArmed: false,
-    jumpsLeft: 1, jumpCooldown: 0, jumpPrev: false, crouchPrev: false,
+    jumpsLeft: 1, jumpCooldown: 0, jumpPrev: false, crouchPrev: false, bigJumpRising: false,
     landedAt: 0, padLaunchY: null, events: [],
   };
 }
@@ -45,6 +45,7 @@ function accelerate(vel, wx, wz, wishSpeed, accel, dt) {
 
 export function stepMovement(s, inp, dt, world, simpleJump = false) {
   s.events.length = 0;
+  const boost = inp.moveBoost ?? 1;
   if (s.onGround || s.onLadder) s.padLaunchY = null;
   const sy = Math.sin(inp.yaw), cy = Math.cos(inp.yaw);
   // camera looks down -Z at yaw 0
@@ -66,7 +67,7 @@ export function stepMovement(s, inp, dt, world, simpleJump = false) {
   if (s.onGround && !s.sliding && s.slideArmed && s.slideCd <= 0 && hspeed > MOVE.slideMinSpeed) {
     s.sliding = true; s.slideTime = 0; s.slideArmed = false; s.slideCd = MOVE.slideCooldown;
     const nx = s.vel[0] / hspeed, nz = s.vel[2] / hspeed;
-    const target = Math.min(hspeed + MOVE.slideBoost, MOVE.groundSpeed + MOVE.slideBoost + 1.5);
+    const target = Math.min(hspeed + MOVE.slideBoost * boost, (MOVE.groundSpeed + MOVE.slideBoost + 1.5) * boost);
     s.vel[0] = nx * target; s.vel[2] = nz * target;
     s.events.push('slide');
   }
@@ -87,14 +88,16 @@ export function stepMovement(s, inp, dt, world, simpleJump = false) {
   let jumped = false;
   if (s.onGround) s.jumpCooldown = Math.max(0, s.jumpCooldown - dt);
   if (inp.jump && s.onGround && (!simpleJump || s.jumpCooldown === 0)) {
-    s.vel[1] = MOVE.jumpVel; s.onGround = false; s.jumpsLeft = 1; jumped = true;
+    s.bigJumpRising = !!inp.bigJump;
+    s.vel[1] = s.bigJumpRising ? MOVE.bigJumpVel : MOVE.jumpVel;
+    s.onGround = false; s.jumpsLeft = 1; jumped = true;
     if (s.sliding) { s.sliding = false; }
     s.jumpCooldown = simpleJump ? MOVE.simpleJumpCooldown : 0;
-    s.events.push('jump');
+    s.events.push(s.bigJumpRising ? 'bigJump' : 'jump');
   } else if (!simpleJump && jumpPressed && !s.onGround && s.jumpsLeft > 0) {
     s.jumpsLeft = 0;
     s.vel[1] = Math.max(s.vel[1], MOVE.doubleJumpVel);
-    if (wl > 0) { s.vel[0] += wx * MOVE.doubleJumpBoost; s.vel[2] += wz * MOVE.doubleJumpBoost; }
+    if (wl > 0) { s.vel[0] += wx * MOVE.doubleJumpBoost * boost; s.vel[2] += wz * MOVE.doubleJumpBoost * boost; }
     s.events.push('djump');
   }
 
@@ -116,13 +119,13 @@ export function stepMovement(s, inp, dt, world, simpleJump = false) {
       let ws = s.crouching ? MOVE.crouchSpeed : MOVE.groundSpeed;
       if (inp.ads) ws *= MOVE.adsSpeedMul;
       if (inp.speedMul) ws *= inp.speedMul;
-      if (wl > 0) accelerate(s.vel, wx, wz, ws, MOVE.groundAccel, dt);
+      if (wl > 0) accelerate(s.vel, wx, wz, ws * boost, MOVE.groundAccel, dt);
     } else if (wl > 0) {
       // slight steering while sliding
-      accelerate(s.vel, wx, wz, 1.0, 4, dt);
+      accelerate(s.vel, wx, wz, boost, 4, dt);
     }
   } else if (wl > 0) {
-    accelerate(s.vel, wx, wz, MOVE.airWishCap, MOVE.airAccel, dt);
+    accelerate(s.vel, wx, wz, MOVE.airWishCap * boost, MOVE.airAccel, dt);
     // gentle air control when holding forward without strafing
     if (inp.fwd > 0 && Math.abs(inp.right) < 0.01) {
       const sp = Math.hypot(s.vel[0], s.vel[2]);
@@ -154,14 +157,20 @@ export function stepMovement(s, inp, dt, world, simpleJump = false) {
   }
 
   // --- gravity
+  if (s.onLadder) s.bigJumpRising = false;
   if (!s.onGround && !s.onLadder) {
-    s.vel[1] -= MOVE.gravity * dt;
+    if (s.bigJumpRising && s.vel[1] > 0) {
+      const riseTime = Math.min(dt, s.vel[1] / MOVE.bigJumpDecel);
+      s.vel[1] = Math.max(0, s.vel[1] - MOVE.bigJumpDecel * riseTime) - MOVE.gravity * (dt - riseTime);
+    } else s.vel[1] -= MOVE.gravity * dt;
+    if (s.vel[1] <= 0) s.bigJumpRising = false;
     if (inp.parachute) s.vel[1] = Math.max(s.vel[1], -MOVE.parachuteSpeed);
   }
 
   // --- clamp horizontal speed
   const hs = Math.hypot(s.vel[0], s.vel[2]);
-  if (hs > MOVE.maxHorizSpeed) { const k = MOVE.maxHorizSpeed / hs; s.vel[0] *= k; s.vel[2] *= k; }
+  const maxHorizSpeed = MOVE.maxHorizSpeed * boost;
+  if (hs > maxHorizSpeed) { const k = maxHorizSpeed / hs; s.vel[0] *= k; s.vel[2] *= k; }
 
   // --- collide & move
   const wasGround = s.onGround;
@@ -198,6 +207,7 @@ export function stepMovement(s, inp, dt, world, simpleJump = false) {
   const ry = world.sweepAxis(useMin, useMax, 1, s.vel[1] * dt);
   s.onGround = false;
   if (ry.hit) {
+    s.bigJumpRising = false;
     if (s.vel[1] < 0) {
       s.onGround = true;
       if (!wasGround) { s.events.push('land'); s.landSpeed = -s.vel[1]; }
@@ -217,6 +227,7 @@ export function stepMovement(s, inp, dt, world, simpleJump = false) {
 
   // --- jump pads
   for (const p of world.pads) {
+    if (s.bigJumpRising || (jumped && inp.bigJump)) break;
     if (s.pos[0] > p.min[0] && s.pos[0] < p.max[0] && s.pos[2] > p.min[2] && s.pos[2] < p.max[2] &&
         s.pos[1] >= p.min[1] - 0.05 && s.pos[1] < p.max[1] + 0.3) {
       s.vel[0] = p.vel[0]; s.vel[1] = p.vel[1]; s.vel[2] = p.vel[2];

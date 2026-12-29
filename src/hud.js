@@ -1,6 +1,7 @@
 // DOM heads-up display.
 import { WEAPONS } from './config.js';
 import { TEAMS } from './modes.js';
+import { BIG_JUMP, EXTRA_HP, EXTRA_SPEED, POINTS_PER_KILL } from './point-shop.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -121,8 +122,11 @@ export class Hud {
       this._cls(row, 'empty', a <= 0);
     }
     const h = Math.max(0, Math.ceil(hp));
+    const bonus = Math.max(0, hp - max);
     this._set('hp-num', 'text', String(h));
-    this._set('hp-fill', 'width', Math.max(0, hp / max * 100) + '%');
+    this._set('hp-fill', 'width', Math.min(100, Math.max(0, hp / max * 100)) + '%');
+    this._cls($('vitals'), 'extra-hp', bonus > 0);
+    this._set('extra-hp-fill', 'width', Math.min(100, bonus / (EXTRA_HP.health - max) * 100) + '%');
     this._set('hp-fill', 'background', hp > 60 ? '#2bd66a' : hp > 30 ? '#ffd60a' : '#ff4a3d');
     this._set('speed', 'text', (Math.round(speed * 10) / 10).toFixed(1));
   }
@@ -135,21 +139,32 @@ export class Hud {
     for (const w of this.slotList || []) { const el = $('slot-' + w); if (el) this._cls(el, 'on', w === id); }
   }
 
+  setSpeedBoost(seconds) {
+    this._set('speed-boost', 'text', seconds > 0 ? `${EXTRA_SPEED.multiplier}× SPEED · ${Math.ceil(seconds)}s` : '');
+  }
+
   setAbilities(a) {
     $('parachute').toggleAttribute('hidden', !a.parachuting);
     // grenades
     const n = $('ab-nade');
-    this._cls(n, 'ready', a.nades > 0); this._cls(n, 'empty', a.nades === 0);
+    const fragReady = a.nades > 0 || a.extraFrag > 0;
+    this._cls(n, 'ready', fragReady); this._cls(n, 'empty', !fragReady);
     this._set('ab-nade', '--p', (a.nades < a.nadeMax && !a.bought ? Math.round(a.nadePct * 100) : 0) + '%');
     this._set('ab-nade-pips', 'html', Array.from({ length: a.nadeMax }, (_, i) => `<i class="${i < a.nades ? 'on' : ''}"></i>`).join(''));
-    this._set('ab-nade-sub', 'text', a.nades > 0 ? `${a.nades} ready` : a.bought ? 'buy in the shop' : `recharging ${Math.ceil(a.nadeLeft)}s`);
+    const fragStatus = a.nades > 0 ? `${a.nades} ready` : a.bought ? 'buy in the shop' : `recharging ${Math.ceil(a.nadeLeft)}s`;
+    const extraFragStatus = a.nades > 0 ? `${fragStatus} · ${a.extraFrag} extra` : `${a.extraFrag} extra ready`;
+    this._set('ab-nade-sub', 'text', a.extraFrag > 0 ? extraFragStatus : fragStatus);
     // blink
     const b = $('ab-blink');
     b.hidden = !a.blinkEnabled;
     this._cls($('abilities'), 'without-blink', !a.blinkEnabled);
-    this._cls(b, 'ready', a.blink === 'ready'); this._cls(b, 'active', a.blink === 'active'); this._cls(b, 'empty', a.blink === 'cooldown');
-    this._set('ab-blink', '--p', (a.blink === 'cooldown' ? Math.round(a.blinkPct * 100) : 0) + '%');
-    this._set('ab-blink-sub', 'text', a.blink === 'active' ? 'Press again to warp' : a.blink === 'cooldown' ? `Cooldown ${Math.ceil(a.blinkCd)}s` : a.blinkReserve ? '2 charges ready' : 'Ready to throw');
+    const cooling = a.blink === 'cooldown' && !a.extraBlink;
+    this._cls(b, 'ready', a.blink === 'ready' || (a.blink === 'cooldown' && !cooling));
+    this._cls(b, 'active', a.blink === 'active'); this._cls(b, 'empty', cooling);
+    this._set('ab-blink', '--p', (cooling ? Math.round(a.blinkPct * 100) : 0) + '%');
+    this._set('ab-blink-sub', 'text', a.blink === 'active' ? 'Press again to warp' : cooling ? `Cooldown ${Math.ceil(a.blinkCd)}s` :
+      a.blink === 'cooldown' ? 'Extra charge ready' : a.blinkReserve ? '2 charges ready' : 'Ready to throw');
+    this._set('ab-blink-pips', 'text', a.extraBlink ? `${a.extraBlink} extra` : '');
     // knife
     const m = $('ab-melee');
     this._cls(m, 'ready', a.knifeReady); this._cls(m, 'empty', !a.knifeReady);
@@ -227,6 +242,18 @@ export class Hud {
       : `<div class="pb-mid"><big>${st.ph === 'post' ? '--:--' : clock}</big><small>${st.ph === 'buy' ? 'BUY TIME' : st.ph === 'post' ? 'ROUND OVER' : 'ROUND ' + esc(st.round)}</small></div>`;
     this._set('plantbar', 'html', `<div class="pb-team A" title="${TEAMS.A.name}">${TEAMS.A.short} ${pips('A')}<b>${esc(st.score.A)}</b></div>${mid}<div class="pb-team B" title="${TEAMS.B.name}"><b>${esc(st.score.B)}</b>${pips('B')} ${TEAMS.B.short}</div><div class="pb-role ${st.role === 'ATTACK' ? 'atk' : 'def'}">${st.role}${st.carrying ? ' · CHARGE' : ''}</div>`);
   }
+  setPoints(points, bigJumpReady) {
+    this._set('points-balance', 'text', String(points));
+    const key = this.keys?.points ?? 'P';
+    this._set('points-shop-key', 'html', key === '—' ? '' : `<kbd>${esc(key)}</kbd> SHOP`);
+    const earned = Math.min(points, BIG_JUMP.cost);
+    this._cls($('points-hud'), 'ready', bigJumpReady);
+    this._set('points-progress', 'text', `BIG JUMP · ${earned}/${BIG_JUMP.cost}`);
+    this._set('points-ready', 'text', bigJumpReady ? 'BIG JUMP READY' : '');
+    this._set('points-fill', 'width', `${bigJumpReady ? 100 : earned / BIG_JUMP.cost * 100}%`);
+    this._set('points-hud', '--point-step', `${POINTS_PER_KILL / BIG_JUMP.cost * 100}%`);
+  }
+
   setMoney(v, sub = '') {
     const el = $('money');
     if (v === null) { if (el.style.display !== 'none') el.style.display = 'none'; return; }

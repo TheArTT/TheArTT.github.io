@@ -337,7 +337,7 @@ export function createKit(world, { uv = {} } = {}) {
         if (!palmsToo) B.visual([p[0] - 0.3, -0.06, p[2] - 0.3], [p[0] + 0.3, 3.4, p[2] + 0.3], 'trunk');
       }
     }
-    for (let i = 0; i < 9; i++) { const ang = i / 9 * Math.PI * 2 + rnd() * 0.4; hills.push([Math.cos(ang) * hillsAt * (1 + rnd() * 0.25), Math.sin(ang) * hillsAt * (0.85 + rnd() * 0.25), 22 + rnd() * 16, 9 + rnd() * 10]); }
+    for (let i = 0; hillsAt && i < 9; i++) { const ang = i / 9 * Math.PI * 2 + rnd() * 0.4; hills.push([Math.cos(ang) * hillsAt * (1 + rnd() * 0.25), Math.sin(ang) * hillsAt * (0.85 + rnd() * 0.25), 22 + rnd() * 16, 9 + rnd() * 10]); }
     B.rot = r;
   }
 

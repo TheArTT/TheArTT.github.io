@@ -49,7 +49,7 @@ try {
     const maps = [asphalt.map, asphalt.normalMap, asphalt.roughnessMap];
     let disposed = 0;
     for (const map of maps) map.addEventListener('dispose', () => disposed++);
-    g.applyMatchSettings('sunstone', 'ffa');
+    g.applyMatchSettings('drill', 'ffa');
     check(disposed === maps.length && g.sky.visible, 'Maple resources or sky leaked');
     g.applyMatchSettings('maple', 'ffa');
     await g.map.visual.whenReady();

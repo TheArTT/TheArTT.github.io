@@ -356,7 +356,7 @@ qSeg.addEventListener('click', event => {
   store.set('quality', settings.quality);
   paintQ();
   applyQuality();
-  if (preview.running && ['summit', 'maple'].includes(preview.mapId)) {
+  if (preview.running && preview.map?.visual) {
     preview.stop();
     preview.start(settings.quality);
   }

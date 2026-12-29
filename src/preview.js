@@ -27,10 +27,10 @@ export class MenuPreview {
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    const qualityPresets = this.mapId === 'summit' || this.mapId === 'maple';
-    r.shadowMap.enabled = !qualityPresets || this.quality !== 'low';
     const scene = this.scene = new THREE.Scene();
     this.map = buildMap(this.mapId, new World(), scene, this.quality);
+    const qualityPresets = Boolean(this.map.visual);
+    r.shadowMap.enabled = !qualityPresets || this.quality !== 'low';
     const e = this.map.env;
     scene.background = new THREE.Color(e.mid);
     scene.fog = new THREE.Fog(e.fog, e.fogNear ?? 60, e.fogFar ?? 170);

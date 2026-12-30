@@ -35,7 +35,7 @@ if (!import.meta.hoptownTest) {
 const params = new URLSearchParams(location.search);
 const settings = {
   sens: store.get('sens', 1), fov: store.get('fov', 80), volume: store.get('volume', 0.6),
-  quality: store.get('quality', 'medium'), invert: store.get('invert', false), showFps: store.get('showFps', false),
+  quality: store.get('quality', 'medium'), invert: store.get('invert', false),
 };
 
 let game = null;
@@ -370,8 +370,6 @@ async function enterLockedFullscreen() {
     if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock();
   } catch { }
 }
-$('showfps').checked = settings.showFps; $('showfps').onchange = () => { settings.showFps = $('showfps').checked; store.set('showFps', settings.showFps); $('fps').style.display = settings.showFps ? '' : 'none'; };
-$('fps').style.display = settings.showFps ? '' : 'none';
 $('invert').checked = settings.invert; $('invert').onchange = () => { settings.invert = $('invert').checked; store.set('invert', settings.invert); };
 
 // ---- loadout (non-economy modes)
@@ -814,7 +812,7 @@ function frame(t) {
   requestAnimationFrame(frame);
   lastRaf = performance.now();
   fpsFrames++; worst = Math.max(worst, t - last);
-  if (t - fpsT > 500) { if (settings.showFps && game) $('fps').textContent = `${Math.round(fpsFrames * 1000 / (t - fpsT))} FPS · ${worst.toFixed(0)}ms`; fpsFrames = 0; fpsT = t; worst = 0; }
+  if (t - fpsT > 500) { if (game) $('fps').textContent = `${Math.round(fpsFrames * 1000 / (t - fpsT))} FPS · ${worst.toFixed(0)}ms`; fpsFrames = 0; fpsT = t; worst = 0; }
   // rAF timestamps can trail performance.now() used by the fallback timer, so clamp at 0
   const now = performance.now();
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;

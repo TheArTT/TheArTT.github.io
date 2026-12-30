@@ -258,7 +258,7 @@ Fonts: Archivo and Space Mono (SIL Open Font License), self-hosted in `fonts/`.
 
 ## Performance
 - **Settings → Graphics quality:** Low turns shadows off and lowers resolution. Medium is the default. High sharpens shadows and resolution.
-- **Settings → Show FPS:** shows frame rate and the worst frame time.
+- The in-game HUD shows frame rate and the worst frame time.
 
 ## Credits
 

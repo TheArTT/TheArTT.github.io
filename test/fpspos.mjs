@@ -1,10 +1,12 @@
+import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
 const b = await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',protocolTimeout:300000,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const p = await b.newPage(); await p.setViewport({width:1280,height:720});
+await p.evaluateOnNewDocument(() => localStorage.setItem('hoptown.showFps', 'false'));
 await p.goto('http://localhost:8123/index.html?test&nopreview', {waitUntil:'load'});
+assert.equal(await p.$('#showfps'), null);
 const r = await p.evaluate(async () => {
   document.getElementById('bots').value = 0;
-  document.getElementById('showfps').checked = true; document.getElementById('showfps').dispatchEvent(new Event('change'));
   document.querySelector('#mode-seg [data-m="ctf"]').click();
   await window.__start('offline');
   const g = window.__hoptown.game; g.forceInput = true;
@@ -12,6 +14,8 @@ const r = await p.evaluate(async () => {
   const box = id => { const e = document.getElementById(id).getBoundingClientRect(); return [Math.round(e.left), Math.round(e.top), Math.round(e.right), Math.round(e.bottom)]; };
   return { fps: box('fps'), flag: box('flagbar'), abilities: box('abilities'), text: document.getElementById('fps').textContent };
 });
+assert.match(r.text, /^\d+ FPS · \d+ms$/);
+assert.ok(r.fps[2] > r.fps[0] && r.fps[3] > r.fps[1], 'FPS counter is visible');
 console.log(JSON.stringify(r));
 await p.screenshot({ path: 'test/shots/fpspos.png' });
 await b.close();

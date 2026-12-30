@@ -1,4 +1,8 @@
-import { createKit, buildNav, mirrorList } from '../mapkit.js';
+import { createKit, buildNav, mirrorList, tf } from '../mapkit.js';
+import { cityMaterials } from './city-materials.js';
+import { apartmentDetails, apartmentFrame, bridgeDetails, cityDetails, deliveryTruck, roofDetails, streetDetails } from './city-details.js';
+import { cityLandscape, citySkyline } from './city-landscape.js';
+import { mapleDetails } from './maple-details.js';
 import { supplies } from './supplies.js';
 
 export const info = {
@@ -8,6 +12,11 @@ export const info = {
 };
 
 const H = 3.5;
+const env = {
+  customSky: true, top: '#7398b5', mid: '#b7c8d1', bot: '#d1dce0', fog: '#c4d2d8',
+  fogNear: 69, fogFar: 180, hemiSky: '#dce7ef', hemiGround: '#c0b9af', hemiI: 1.77,
+  sun: '#fff1db', sunI: 2.28, dust: '#c8bfb2',
+};
 const bridges = [3, 7, 10]; // zero-based floor indices
 const blocks = [
   [-21, 0, 11, 'whitewash'], [-34, -28, 3, 'brick'], [-11, -28, 1, 'sidingA'],
@@ -30,7 +39,7 @@ function sign(B, x, y, z, floor, color) {
   }
 }
 
-function residence(K, block, half, links, healthSpots, blinkSpots) {
+function residence(K, art, block, half, links, healthSpots, blinkSpots, beds) {
   const { B } = K;
   const [x, z, count, facade] = block;
   const accent = B.rot ? 'paintB' : 'paintA';
@@ -46,12 +55,18 @@ function residence(K, block, half, links, healthSpots, blinkSpots) {
 
     // Split the slab around the stairwell. Each flight starts above the previous one.
     if (f) {
-      box([-9, -.25, -9], [9, 0, -3.5], finish);
-      box([-9, -.25, 3.5], [9, 0, 9], finish);
-      box([-5, -.25, -3.5], [9, 0, 3.5], finish);
-      box([-9, -.25, -3.5], [-8, 0, 3.5], finish);
+      for (const [u0,w0,u1,w1] of [[-9,-9,9,-3.5],[-9,3.5,9,9],[-5,-3.5,9,3.5],[-9,-3.5,-8,3.5]]) {
+        box([u0,-.25,w0], [u1,0,w1], finish);
+        detail([u0,-.257,w0], [u1,-.246,w1], 'cityCeiling');
+      }
     } else detail([-9, .001, -9], [9, .018, 9], finish);
-    if (f + 1 < count) K.stairs(x - 8, z - 3.5, 3, '+z', 14, .25, .5, y, 'slab', .5);
+    if (f + 1 < count) {
+      K.stairs(x - 8, z - 3.5, 3, '+z', 14, .25, .5, y, 'slab', .5);
+      for (let i = 0; i < 14; i++) {
+        const rise = .25 * (i+1), w = -3.5 + .5*i;
+        art.fine(point(-7.99,rise-.022,w-.007), point(-5.01,rise+.004,w+.045), 'cityRib');
+      }
+    }
     if (f && f === count - 1) box([-8.6, 0, -3.7], [-5, 1, -3.5], 'truss');
     if (count > 1) {
       box([-5, 0, -3.5], [-4.75, 3.25, 3.5], 'shellconc');
@@ -62,14 +77,17 @@ function residence(K, block, half, links, healthSpots, blinkSpots) {
     // Street doors, window bays, balcony and the three tower connections.
     const opening = (c, door) => [c - 1.8, c + 1.8, y + (door ? 0 : .98), y + 2.8];
     for (const t of [-9, 8.6]) {
-      K.wall('x', z + t, z + t + .4, x - 9, x + 9, y, top,
-        [opening(x - 1.5, !f), opening(x + 5, t > 0 && f > 0)], facade);
+      const openings = [opening(x - 1.5, !f), opening(x + 5, t > 0 && f > 0)];
+      K.wall('x', z + t, z + t + .4, x - 9, x + 9, y, top, openings, facade, 'trim', t < 0 ? '+' : '-', 'drywall');
+      apartmentFrame(B, 'x', z + t, z + t + .4, openings, y);
       detail([-9.1, 3, t - .11], [9.1, 3.25, t + .51], trim);
     }
-    K.wall('z', x + 8.6, x + 9, z - 8.6, z + 8.6, y, top,
-      [opening(z - 5.4), opening(z, !f || (tower && bridges.includes(f))), opening(z + 5.4)], facade);
-    K.wall('z', x - 9, x - 8.6, z - 8.6, z + 8.6, y, top,
-      [opening(z - 5.5), opening(z + 5.5, !f)], facade);
+    const east = [opening(z - 5.4), opening(z, !f || (tower && bridges.includes(f))), opening(z + 5.4)];
+    const west = [opening(z - 5.5), opening(z + 5.5, !f)];
+    K.wall('z', x + 8.6, x + 9, z - 8.6, z + 8.6, y, top, east, facade, 'trim', '-', 'drywall');
+    K.wall('z', x - 9, x - 8.6, z - 8.6, z + 8.6, y, top, west, facade, 'trim', '+', 'drywall');
+    apartmentFrame(B, 'z', x + 8.6, x + 9, east, y);
+    apartmentFrame(B, 'z', x - 9, x - 8.6, west, y);
     detail([9, 3, -9], [9.12, 3.25, 9], trim);
     detail([-9.12, 0, -2], [-9, 3.5, 2], trim);
     for (const u of [-8.8, 1.4, 8.4]) detail([u, 0, 9], [u + .35, 3.5, 9.2], 'truss');
@@ -81,6 +99,8 @@ function residence(K, block, half, links, healthSpots, blinkSpots) {
     } else {
       detail([-4, 2.84, 9], [1, 3, 10.6], accent);
       detail([-3, 2.8, 9.2], [0, 2.84, 9.4], 'lamp');
+      art.label(tower ? 'METRO HEIGHTS' : `RESIDENCE ${Math.round((x + 50) / 2)}`,
+        point(-1.5, 2.918, 10.61), 2.45, .28);
     }
 
     // Split bedroom and living room with a central passage, kitchenette and artwork.
@@ -119,8 +139,10 @@ function residence(K, block, half, links, healthSpots, blinkSpots) {
       detail([.36, 1.23, w], [.38, 1.48 + ((i + f) * 3 % 7) * .1, w + .36], 'dark');
     }
     box([7, 0, 7], [8, .7, 8], 'terracotta');
-    detail([6.92, .7, 6.92], [8.08, 1.4, 8.08], 'hedge');
-    detail([7.23, 1.4, 7.23], [7.77, 1.8, 7.77], 'veg');
+    detail([7.04, .7, 7.04], [7.96, .716, 7.96], 'soil');
+    const [plantMin, plantMax] = tf(B.rot, point(7, .7, 7), point(8, 1.18, 8));
+    beds.push({ min: plantMin, max: plantMax, flower: f % 3 === 0 });
+    apartmentDetails(B, art, x, y, z, f, accent);
     detail([-2, 3.16, -2], [-1.6, 3.25, 2], 'lamp');
     detail([4, 3.16, 3], [5, 3.25, 4], 'lamp');
 
@@ -137,18 +159,20 @@ function residence(K, block, half, links, healthSpots, blinkSpots) {
   }
   const roof = count * H;
   B.box([x - 9.2, roof - .25, z - 9.2], [x + 9.2, roof, z + 9.2], 'roofsheet');
+  B.visual([x-8.6,roof-.257,z-8.6], [x+8.6,roof-.246,z+8.6], 'cityCeiling');
   for (const u of [-6, -2]) {
     B.box([x + u, roof, z - 3], [x + u + 3, roof + 1.6, z], 'corrugated');
     for (let i = 0; i < 5; i++) B.visual([x + u + .3, roof + .2 + i * .25, z],
       [x + u + 2.7, roof + .34 + i * .25, z + .04], 'dark');
   }
+  roofDetails(B, art, x, roof, z);
   if (tower) {
     B.visual([x + 4, roof, z - 5], [x + 4.3, roof + 7, z - 4.7], 'steel');
     B.visual([x + 3.9, roof + 7, z - 5.1], [x + 4.4, roof + 7.5, z - 4.6], 'targetRed');
   }
 }
 
-function streets(K) {
+function streets(K, art, vehicles, trees, beds) {
   const { B } = K;
   const paint = B.rot ? 'paintB' : 'paintA';
   B.visual([-50, .001, -18], [50, .012, -11], 'asphalt');
@@ -161,11 +185,21 @@ function streets(K) {
   }
   B.visual([-6, .001, -11], [6, .012, 0], 'asphalt');
   for (const z of [-10, -5]) B.visual([-.1, .014, z], [.1, .025, z + 2.5], 'hazard');
-  K.truck(-4, -39.8, 'metal', B.rot ? 'carBlue' : 'truckRed');
-  K.car([-15, 0, -17.6], [-10, 0, -15.4], 'x', 'carYellow');
-  K.car([31, 0, -13.7], [36, 0, -11.5], 'x', 'carBlue');
-  K.car([-5.6, 0, -9], [-3.4, 0, -4], 'z', 'truckRed');
-  K.car([16, 0, -44], [21, 0, -41.8], 'x', 'white');
+  const cab = B.rot ? 'carBlue' : 'truckRed';
+  B.draw = false;
+  K.truck(-4, -39.8, 'metal', cab);
+  B.draw = true;
+  deliveryTruck(B, art, -4, -39.8, cab);
+  function car(min, max, axis, paint) {
+    B.draw = false;
+    K.car(min, max, axis, paint);
+    B.draw = true;
+    vehicles.car(B.rot, min, max, axis, paint);
+  }
+  car([-15, 0, -17.6], [-10, 0, -15.4], 'x', 'carYellow');
+  car([31, 0, -13.7], [36, 0, -11.5], 'x', 'carBlue');
+  car([-5.6, 0, -9], [-3.4, 0, -4], 'z', 'truckRed');
+  car([16, 0, -44], [21, 0, -41.8], 'x', 'white');
   // Covered bus stops and route boards.
   B.box([12, 0, -18.6], [19, 2.9, -18.35], 'glass');
   B.box([11.8, 2.9, -18.7], [19.2, 3.2, -16.6], paint);
@@ -175,8 +209,13 @@ function streets(K) {
   for (let i = 0; i < 4; i++) B.visual([15.2, 1.2 + i * .35, -18.31], [16.8, 1.35 + i * .35, -18.28], paint);
   for (const [x, z] of [[-40, -8], [-35, 7], [-8, -6], [8, -8], [24, -24], [-22, -31], [43, -46]]) {
     B.box([x - 1.25, 0, z - 1.25], [x + 1.25, .8, z + 1.25], 'brick');
-    B.visual([x - 1.2, .8, z - 1.2], [x + 1.2, 1, z + 1.2], 'hedge');
+    B.visual([x - 1.2, .8, z - 1.2], [x + 1.2, .87, z + 1.2], 'soil');
+    B.draw = false;
     K.tree([x, 1, z], 3.6);
+    B.draw = true;
+    trees.push(B.p([x, .86, z]));
+    const [min, max] = tf(B.rot, [x-1.16,.85,z-1.16], [x+1.16,.92,z+1.16]);
+    beds.push({ min, max, flower: true });
   }
   for (const x of [-45, -26, -7, 7, 26, 45]) {
     B.box([x, 0, -10.9], [x + .22, 5.6, -10.68], 'truss');
@@ -187,21 +226,32 @@ function streets(K) {
     B.box([x, 0, z], [x + 2.6, 1.3, z + 1.3], 'crate');
     B.box([x, 1.3, z], [x + 1.3, 2.6, z + 1.3], 'crate');
   }
+  streetDetails(B, art);
   for (const x of [-43, -37]) B.visual([x, .001, -3], [x + .2, .02, 3], paint);
   for (const z of [-3, 3]) B.visual([-43, .001, z], [-37, .02, z + .2], paint);
 }
 
-export function build(world, scene) {
-  const K = createKit(world), { B } = K;
+export function build(world, scene, quality = 'medium') {
+  const materials = cityMaterials();
+  const K = createKit(world, { uv: {
+    asphalt: 3.4, brick: 1.18, slab: 3.8, shellconc: 2.7, whitewash: 3,
+    drywall: 3.5, sandstone: 2.05, pallet: 1.44, wood: 1.5,
+    interior: 1.95, corrugated: 2.1, roofsheet: 3.1, metal: 1.7,
+    cityFarBrick: 1.18, cityFarConcrete: 3.8, cityFarPlaster: 3, cityFarSiding: 2.4,
+    contA: 1.95, contB: 1.95, canvasRed: .75, canvasBlue: .75, cloth: 1.1,
+  } });
+  const { B } = K;
+  const art = cityDetails(B, materials), vehicles = mapleDetails(materials);
+  const trees = [], beds = [];
   const half = {}, centre = {}, links = [];
   const healthSpots = [[-46, 0, -12]], blinkSpots = [[-23, 0, -14], [9, 0, -2]];
   B.box([-50, -.5, -48], [50, 0, 48], 'slab');
   K.perimeter(50, 48, 70, 'brick', 2.6);
-  K.scenery({ ix: 50, iz: 48, tall: true, flatRoof: true, bodies: ['brick', 'corrugated', 'whitewash'] });
+  citySkyline(B);
   for (const rot of [0, 2]) {
     B.rot = rot;
-    for (const block of blocks) residence(K, block, half, links, healthSpots, blinkSpots);
-    streets(K);
+    for (const block of blocks) residence(K, art, block, half, links, healthSpots, blinkSpots, beds);
+    streets(K, art, vehicles, trees, beds);
   }
   B.rot = 0;
   for (const f of bridges) {
@@ -212,6 +262,7 @@ export function build(world, scene) {
       B.visual([-12, y + .98, z], [12, y + 1.06, z + .2], 'hazard');
       for (let x = -11; x <= 11; x += 2) B.visual([x, y - .26, z - .05], [x + .18, y + .98, z + .25], 'steel');
     }
+    bridgeDetails(B, art, y);
     centre['bridge' + f] = [0, y, 0];
     half['a_walk' + f] = [-8, y, 0];
   }
@@ -229,7 +280,26 @@ export function build(world, scene) {
   half.a_street = [-9, 0, 0];
   centre.crossing = [0, 0, 0];
   const afkSpawns = K.afkBox(57);
-  const { group, padRings } = K.finalize(scene);
+  const { group, padRings } = K.finalize(scene, { material: materials.material });
+  for (const mesh of group.children) {
+    if (mesh.name.startsWith('map-')) materials.bind(mesh.material, mesh.name.slice(4));
+    if (mesh.name.startsWith('map-cityFar') || ['map-cityWindow', 'map-cityBlind', 'map-cityPatch', 'map-soil', 'map-cityRib'].includes(mesh.name)) mesh.castShadow = false;
+  }
+  const carArt = vehicles.finish();
+  group.add(carArt.group);
+  const setDetails = art.finish(group);
+  const setLandscape = cityLandscape(group, trees, beds, env);
+  const visual = {
+    whenReady: materials.whenReady,
+    dispose: materials.dispose,
+    setQuality(level) {
+      materials.setQuality(level);
+      setDetails(level);
+      setLandscape(level);
+      carArt.setQuality(level);
+    },
+  };
+  visual.setQuality(quality);
   const nav = buildNav(world, { half, centre, links, maxLink: 14 });
   const pickups = supplies(group, { healthSpots: mirrorList(healthSpots), blinkSpots: mirrorList(blinkSpots) });
   const north = [-9, -6, -3, 0, 3, 6, 9].map(x => [x, 0, -45]);
@@ -243,9 +313,7 @@ export function build(world, scene) {
       { id: 'B', min: [37, -.1, -3], max: [43, 2, 3], mark: [40, 0, 0] },
     ] },
     bounds: { minY: -15 }, mmBounds: { minX: -50, maxX: 50, minZ: -48, maxZ: 48 },
-    env: { top: '#468ace', mid: '#afd3ef', bot: '#ffe3bb', fog: '#dbe4ed',
-      hemiSky: '#fff5ee', hemiGround: '#bbbdcf', sun: '#ffebcd', sunI: 2.3,
-      ambient: 'motes', dust: '#fff1ce', cloud: '#fff7ed' },
-    preview: { radius: 68, height: 36 },
+    visual, env,
+    preview: { radius: 83, height: 45, targetY: 13 },
   };
 }

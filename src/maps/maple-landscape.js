@@ -36,7 +36,9 @@ function leafTexture() {
   return map;
 }
 
-export function mapleLandscape(group, treePositions, plantBeds, hedges) {
+export function mapleLandscape(group, treePositions, plantBeds, hedges, {
+  name = 'maple', distantTrees = 34, treeHeight = 4.65,
+} = {}) {
   const rand = random(672), map = leafTexture();
   const leaf = new THREE.MeshStandardMaterial({ map, color: '#dadfc4', alphaTest: .47,
     side: THREE.DoubleSide, roughness: .91, emissive: '#485331', emissiveIntensity: .16 });
@@ -61,13 +63,13 @@ export function mapleLandscape(group, treePositions, plantBeds, hedges) {
     trunks.push(geo);
   }
   const trees = [...treePositions];
-  for (let i = 0; i < 34; i++) {
-    const angle = i * Math.PI * 2 / 34, dx = Math.cos(angle), dz = Math.sin(angle);
+  for (let i = 0; i < distantTrees; i++) {
+    const angle = i * Math.PI * 2 / distantTrees, dx = Math.cos(angle), dz = Math.sin(angle);
     const edge = Math.min(83 / Math.abs(dx), 68 / Math.abs(dz)) + rand() * 12;
     trees.push([dx * edge, -.05, dz * edge]);
   }
   for (const [i,[x,y,z]] of trees.entries()) {
-    const h = i < treePositions.length ? 4.65 : 5 + rand() * 3;
+    const h = i < treePositions.length ? treeHeight : 5 + rand() * 3;
     const bend = rand() * .5 - .25, start = [x,y,z], fork = [x+bend,y+h*.54,z+.08];
     segment(start, fork, .30, .18);
     segment(fork, [x+bend*.7,y+h,z-.08], .18, .066);
@@ -122,12 +124,12 @@ export function mapleLandscape(group, treePositions, plantBeds, hedges) {
     if (tier === pass) ordered.push(foliage[i]);
   }
   const isNear = ({ x, z }) => Math.abs(x) < 70 && Math.abs(z) < 55;
-  const treesMesh = instances(ordered.filter(isNear), 'maple-leaf-canopies', true);
-  const distant = instances(ordered.filter(entry => !isNear(entry)), 'maple-distant-canopies', false);
+  const treesMesh = instances(ordered.filter(isNear), name + '-leaf-canopies', true);
+  const distant = instances(ordered.filter(entry => !isNear(entry)), name + '-distant-canopies', false);
   const nearPerTier = treePositions.length;
   const farPerTier = trees.length - nearPerTier;
   const fewerShrubs = shrubs.filter((_, i) => i % 3 === 0);
-  const shrubsMesh = instances([...fewerShrubs, ...shrubs.filter((_, i) => i % 3 !== 0)], 'maple-garden-plants', false);
+  const shrubsMesh = instances([...fewerShrubs, ...shrubs.filter((_, i) => i % 3 !== 0)], name + '-garden-plants', false);
   return level => {
     const layers = level === 'low' ? 6 : level === 'high' ? 17 : 9;
     treesMesh.count = layers * nearPerTier;
@@ -136,10 +138,12 @@ export function mapleLandscape(group, treePositions, plantBeds, hedges) {
   };
 }
 
-export function mapleSky(group) {
+export function mapleSky(group, {
+  name = 'maple-clear-sky', zenith = '#719bc0', horizon = '#d9e4e6',
+} = {}) {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { zenith: {value: new THREE.Color('#719bc0')}, horizon: {value: new THREE.Color('#d9e4e6')} },
+    uniforms: { zenith: {value: new THREE.Color(zenith)}, horizon: {value: new THREE.Color(horizon)} },
     vertexShader: `varying vec3 direction;
       void main() {
         direction = position;
@@ -168,7 +172,7 @@ export function mapleSky(group) {
       }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(220, 32, 18), material);
-  sky.name = 'maple-clear-sky';
+  sky.name = name;
   sky.renderOrder = 20;
   group.add(sky);
 }

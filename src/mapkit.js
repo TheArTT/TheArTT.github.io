@@ -174,7 +174,7 @@ export function createKit(world, { uv = {} } = {}) {
   };
 
   // wall along X (thickness along Z) or along Z, with rectangular openings [s0, s1, y0, y1]
-  function wall(axis, t0, t1, s0, s1, y0, y1, openings, mat, sill = 'trim', inside) {
+  function wall(axis, t0, t1, s0, s1, y0, y1, openings, mat, sill = 'trim', inside, lining = 'interior') {
     const cuts = new Set([s0, s1]);
     for (const o of openings) { cuts.add(Math.max(s0, Math.min(s1, o[0]))); cuts.add(Math.max(s0, Math.min(s1, o[1]))); }
     const cs = [...cuts].sort((a, b) => a - b);
@@ -202,8 +202,8 @@ export function createKit(world, { uv = {} } = {}) {
         if (inside) {
           const t = inside === '+' ? t1 : t0;
           const lo = t - (inside === '+' ? .002 : .008), hi = t + (inside === '+' ? .008 : .002);
-          if (axis === 'x') B.visual([a, p, lo], [b, q, hi], 'interior');
-          else B.visual([lo, p, a], [hi, q, b], 'interior');
+          if (axis === 'x') B.visual([a, p, lo], [b, q, hi], lining);
+          else B.visual([lo, p, a], [hi, q, b], lining);
         }
       }
     }

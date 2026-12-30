@@ -43,4 +43,12 @@ export const EXTRA_SPEED = {
   duration: 12,
   description: 'Move 1.6× as fast for 12 seconds. Activates on purchase.',
 };
-export const POINT_ITEMS = [BIG_JUMP, EXTRA_HP, EXTRA_BLINK, EXTRA_FRAG, EXTRA_SPEED];
+export const DEADPOOL = {
+  id: 'deadpool',
+  name: 'Deadpool',
+  cost: 650,
+  duration: 12,
+  healRate: 12,
+  description: 'Regenerates 12 HP per second for 12 seconds, up to 100 HP. Activates on purchase.',
+};
+export const POINT_ITEMS = [BIG_JUMP, EXTRA_HP, EXTRA_BLINK, EXTRA_FRAG, EXTRA_SPEED, DEADPOOL];

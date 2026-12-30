@@ -113,6 +113,7 @@ async function open(name) {
     document.getElementById('room').value = room;
     document.getElementById('bots').value = 1;
     document.getElementById('kblock').checked = false;
+    document.querySelector('#mode-seg [data-m="ffa"]').click();
     document.querySelector('#quality-seg [data-q="low"]').click();
     await window.__start('online');
     const g = window.__hoptown.game;
@@ -147,6 +148,7 @@ try {
   assert.match(await guest.$eval('#panel [data-i="2"]', el => el.textContent), /Extra Blink\s*200 points · 0\/10 stored/);
   assert.match(await guest.$eval('#panel [data-i="3"]', el => el.textContent), /Extra Frag\s*250 points · 0\/10 stored/);
   assert.match(await guest.$eval('#panel [data-i="4"]', el => el.textContent), /Extra Speed\s*565 points/);
+  assert.match(await guest.$eval('#panel [data-i="5"]', el => el.textContent), /Deadpool\s*650 points/);
   await host.evaluate(() => {
     const g = window.__hoptown.game;
     const player = [...g.players.values()].find(p => p.name === 'Guest');
@@ -353,6 +355,42 @@ try {
   await guest.waitForSelector('#panel [data-i="4"]:enabled');
   await guest.keyboard.press('5');
   await guest.waitForFunction(() => document.getElementById('points-balance').textContent === '200');
+  await guest.keyboard.press('Escape');
+  await guest.waitForSelector('#panel', { hidden: true });
+
+  await host.evaluate(() => {
+    const g = window.__hoptown.game;
+    const player = [...g.players.values()].find(p => p.name === 'Guest');
+    player.points = 850;
+    g._sendRoster();
+  });
+  await guest.keyboard.press('n');
+  await guest.waitForSelector('#panel [data-i="5"]:enabled');
+  await guest.keyboard.press('6');
+  await guest.waitForFunction(() => {
+    const card = document.querySelector('#panel [data-i="5"]');
+    return card?.disabled && card.textContent.includes('Active') &&
+      document.getElementById('points-balance').textContent === '200';
+  });
+  await guest.evaluate(() => {
+    const g = window.__hoptown.game;
+    const p = g.local;
+    const grant = p.pointItems.deadpool;
+    const remaining = grant.until - performance.now() / 1000;
+    if (remaining <= 10 || remaining > 12) throw Error('Deadpool should grant 12 seconds of regeneration');
+    p.hp = 100;
+    g.damage(p, 20, p.id, 'grenade', false);
+    for (let i = 0; i < 10; i++) g.update(0.1);
+    if (Math.abs(p.hp - 92) > 1e-8) throw Error('Deadpool should heal 12 HP in one second immediately after damage');
+    for (let i = 0; i < 10; i++) g.update(0.1);
+    if (p.hp !== 100) throw Error('Deadpool must cap healing at 100 HP');
+    g.damage(p, 6, p.id, 'grenade', false);
+    g.update(0.1);
+    if (Math.abs(p.hp - 95.2) > 1e-8) throw Error('Deadpool should resume healing after reaching 100 HP');
+    grant.until = performance.now() / 1000 - 1;
+    g.update(0.1);
+    if (Math.abs(p.hp - 95.2) > 1e-8) throw Error('Deadpool should stop healing after expiry');
+  });
   await guest.keyboard.press('Escape');
   await guest.waitForSelector('#panel', { hidden: true });
 

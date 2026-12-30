@@ -18,7 +18,7 @@ import { sfx, setListener } from './audio.js';
 import { Bot, BOT_NAMES } from './bots.js';
 import { PlantMode } from './plant.js';
 import { loadoutHtml, pointsShopHtml, LOADOUT_KEYS } from './panels.js';
-import { EXTRA_BLINK, EXTRA_FRAG, EXTRA_HP, EXTRA_SPEED, pointsForKill, POINT_ITEMS } from './point-shop.js';
+import { DEADPOOL, EXTRA_BLINK, EXTRA_FRAG, EXTRA_HP, EXTRA_SPEED, pointsForKill, POINT_ITEMS } from './point-shop.js';
 
 // sheet materials bullets go through (with reduced damage)
 const PENETRABLE = new Set(['plywood', 'drywall', 'bglass']);
@@ -168,7 +168,8 @@ export class Game {
       p.points >= item.cost && (p.pointItems[item.id]?.used ?? true) &&
       (item !== EXTRA_HP || p.hp < EXTRA_HP.health) &&
       (item !== EXTRA_BLINK || this.blinkEnabled) &&
-      (item !== EXTRA_SPEED || (!this.plant?.frozen && this._speedBoostLeft(p) === 0)) &&
+      (item !== EXTRA_SPEED || !this.plant?.frozen) &&
+      (!item.duration || this._pointEffectLeft(p, item) === 0) &&
       (!item.cap || this._reserveCount(p, item.id) < item.cap);
   }
 
@@ -178,7 +179,7 @@ export class Game {
     const previous = p.pointItems[item.id];
     if (request.previous !== (previous?.token ?? null)) return;
     const instant = item === EXTRA_HP;
-    const timed = item === EXTRA_SPEED;
+    const timed = !!item.duration;
     if ((instant || timed) && request.life !== p.life) return;
     p.points -= item.cost;
     const grant = { token: this.selfId + ':' + ++this.pointPurchaseSerial, used: instant || timed || !!item.cap };
@@ -208,7 +209,11 @@ export class Game {
   }
 
   _speedBoostLeft(p) {
-    const grant = p.pointItems[EXTRA_SPEED.id];
+    return this._pointEffectLeft(p, EXTRA_SPEED);
+  }
+
+  _pointEffectLeft(p, item) {
+    const grant = p.pointItems[item.id];
     return p.alive && !p.afk && this.match.phase === 'play' && grant?.life === p.life
       ? Math.max(0, grant.until - now()) : 0;
   }
@@ -1445,19 +1450,20 @@ export class Game {
         if (validColor(s[8])) this._setPlayerColor(p, s[8]);
         if (Number.isSafeInteger(s[9]) && s[9] >= 0) p.points = s[9];
         if (s[10] && typeof s[10] === 'object') {
-          const previousSpeed = p.pointItems[EXTRA_SPEED.id];
+          const previousItems = p.pointItems;
           p.pointItems = {};
-          for (const { id, cap } of POINT_ITEMS) {
+          for (const { id, cap, duration } of POINT_ITEMS) {
             const grant = s[10][id];
             if (typeof grant?.token !== 'string' || typeof grant.used !== 'boolean') continue;
             if (cap && (typeof grant.series !== 'string' || !Number.isSafeInteger(grant.bought) ||
                 !Number.isSafeInteger(grant.spent) || grant.spent < 0 || grant.bought < grant.spent ||
                 grant.bought - grant.spent > cap)) continue;
-            if (id === EXTRA_SPEED.id) {
+            if (duration) {
               if (!Number.isFinite(d.sentAt) || !Number.isFinite(grant.until) || !Number.isSafeInteger(grant.life)) continue;
-              // Convert the host deadline to this client's clock without restarting an existing boost.
-              const until = now() + Math.max(0, Math.min(EXTRA_SPEED.duration, grant.until - d.sentAt));
-              p.pointItems[id] = { ...grant, until: previousSpeed?.token === grant.token ? Math.min(until, previousSpeed.until) : until };
+              // Convert the host deadline to this client's clock without restarting an existing effect.
+              const until = now() + Math.max(0, Math.min(duration, grant.until - d.sentAt));
+              const previous = previousItems[id];
+              p.pointItems[id] = { ...grant, until: previous?.token === grant.token ? Math.min(until, previous.until) : until };
             } else p.pointItems[id] = grant;
           }
           if (p.isLocal) this._applyExtraHp(p.pointItems[EXTRA_HP.id]);
@@ -1829,7 +1835,13 @@ export class Game {
       if (p.nades < GRENADE.max && !this.plant) { p.nadeT += dt; if (p.nadeT >= GRENADE.rechargeTime) { p.nadeT = 0; p.nades++; } }
       if (p.blinkCd > 0 && !p.blink) p.blinkCd = Math.max(0, p.blinkCd - dt);
       if (!p.isLocal) p.bloom = Math.max(0, p.bloom - dt * 0.1);
-      if (p.alive && !this.plant && this.time - p.lastHurt > PLAYER.regenDelay && p.hp < PLAYER.maxHealth) p.hp = Math.min(PLAYER.maxHealth, p.hp + PLAYER.regenRate * dt);
+      if (p.alive && p.hp < PLAYER.maxHealth) {
+        const deadpool = this._pointEffectLeft(p, DEADPOOL) > 0;
+        if (deadpool || (!this.plant && this.time - p.lastHurt > PLAYER.regenDelay)) {
+          const rate = deadpool ? DEADPOOL.healRate : PLAYER.regenRate;
+          p.hp = Math.min(PLAYER.maxHealth, p.hp + rate * dt);
+        }
+      }
       if (!p.alive && this.match.phase !== 'end' && (this.time >= p.respawnAt || this.match.phase === 'warmup')) this.spawn(p);
     }
 
@@ -2105,12 +2117,16 @@ export class Game {
     } else { h.setPlant(null); h.setMoney(null); h.setAction(null); }
     if (this.panelOpen === 'loadout') h.panel(loadoutHtml(L.loadout, L.pendingLoadout, false));
     else if (this.panelOpen === 'buy' && this.plant) h.panel(this.plant.buyHtml(L));
-    else if (this.panelOpen === 'points') h.panel(pointsShopHtml(L.points, POINT_ITEMS.map(item => ({
-      ...item, ready: this._pointItemReady(item.id), available: this.canBuyPointItem(L, item),
-      full: item === EXTRA_HP && L.hp >= EXTRA_HP.health,
-      detail: item === EXTRA_SPEED ? (speedBoostLeft > 0 ? `Active · ${Math.ceil(speedBoostLeft)}s` : this.plant?.frozen ? 'Available after buy time' : '') :
-        item === EXTRA_BLINK && !this.blinkEnabled ? 'Blink disabled' : item.cap ? `${this._reserveCount(L, item.id)}/${item.cap} stored` : '',
-    })), h.keys?.points ?? 'P'));
+    else if (this.panelOpen === 'points') h.panel(pointsShopHtml(L.points, POINT_ITEMS.map(item => {
+      const effectLeft = item.duration ? this._pointEffectLeft(L, item) : 0;
+      return {
+        ...item, ready: this._pointItemReady(item.id), available: this.canBuyPointItem(L, item),
+        full: item === EXTRA_HP && L.hp >= EXTRA_HP.health,
+        detail: effectLeft > 0 ? `Active · ${Math.ceil(effectLeft)}s` :
+          item === EXTRA_SPEED && this.plant?.frozen ? 'Available after buy time' :
+          item === EXTRA_BLINK && !this.blinkEnabled ? 'Blink disabled' : item.cap ? `${this._reserveCount(L, item.id)}/${item.cap} stored` : '',
+      };
+    }), h.keys?.points ?? 'P'));
     else h.panel(null);
     h.setFlags(this.flags ? { A: this.flags.A, B: this.flags.B, names: (id) => { const c = this.players.get(id); return c ? c.name : ''; }, mine: L.team } : null);
     h.setAfk(!!L.afk);

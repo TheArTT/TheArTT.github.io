@@ -76,7 +76,7 @@ export class Game {
     this.plant = MODES[this.mode].plant && this.map.plant ? new PlantMode(this) : null;
     this.panelOpen = null;
     this.local = this.addPlayer(this.selfId, { name: opts.name, character: opts.character, isLocal: true, owner: this.selfId });
-    this.vm = new ViewModel(this.local.color, renderer);
+    this.vm = new ViewModel(this.local.color, renderer, this.avatarCharacter(this.local));
     if (opts.loadout) this.local.loadout = { primary: PRIMARIES.includes(opts.loadout.primary) ? opts.loadout.primary : 'rifle', secondary: SECONDARIES.includes(opts.loadout.secondary) ? opts.loadout.secondary : 'pistol' };
     this.spawn(this.local);
     if (this.net) this._setupNet(); else this._ensureBots();
@@ -506,10 +506,11 @@ export class Game {
 
   // ---------------------------------------------------------------- players
   refreshPlayerFaction(p) {
-    if (p.avatar && p.avatar.character !== this.avatarCharacter(p)) this._refreshAvatar(p);
+    if (p.isLocal || (p.avatar && p.avatar.character !== this.avatarCharacter(p))) this._refreshAvatar(p);
   }
 
   _refreshAvatar(p) {
+    if (p.isLocal) this.vm.setCharacter(this.avatarCharacter(p));
     if (p.avatar) {
       const vis = p.avatar.root.visible;
       p.avatar.dispose(this.scene);

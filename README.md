@@ -226,12 +226,22 @@ Extra Speed costs 565 points and immediately boosts horizontal movement speed to
 ## Development
 ```
 npm install
-npm run build   # bundles src/ -> dist/game.js
-npm run serve   # http://localhost:8123
+npm run build   # bundles src/ for the VPS installer
+npm run serve   # builds and previews the Pages site at http://localhost:8123
 ```
 Add `?local=1` to the URL to test multiplayer between tabs of the same browser without WebRTC. It swaps the network layer for a `BroadcastChannel` transport behind the same interface.
 
 When replacing a playable character GLB, regenerate its compressed copy with `gzip -n -9c model.glb > model.glb.gz`. Update the revision in [character-models.js](src/character-models.js) to the first eight characters from `sha256sum model.glb.gz` so browsers fetch the new asset. Keep the original GLB for browsers without gzip decompression support.
+
+### Publishing to GitHub Pages
+
+Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** once. After the workflow is on `main`, every push to `main` builds and publishes the site. To rebuild and publish the current `main` on demand with the GitHub CLI, run:
+
+```sh
+gh workflow run publish.yml --ref main
+```
+
+`npm run build:site` produces `_site/` locally. The Pages workflow uploads that directory, which contains the HTML, minified CSS and JavaScript, and browser assets. Source modules, source maps, tests and relay files are excluded from the site. Visitors can still download the browser bundle and assets, and the source is available through the public repository.
 
 ### Tests
 

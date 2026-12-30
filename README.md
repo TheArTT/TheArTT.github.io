@@ -209,7 +209,7 @@ Medium and Hard sit in between. Other parameters cover turn speed, spray control
 | E | Hold to deploy the parachute while falling. Release to resume free fall |
 | Q | Throw the blink disc. Press again to teleport to it |
 | Tab | Scoreboard |
-| P | Open the points shop |
+| N | Open the points shop |
 
 In every mode, enemy kills award 250 points with a knife, 200 for a headshot, 150 with explosives, or 100 otherwise. These rewards also apply to kills against bots. A direct rocket headshot earns the headshot reward. In Plant, the planter earns points for enemies killed by the charge. Points and unused purchases carry through deaths and Plant rounds and reset for a new match. Plant uses a separate balance to buy gear.
 

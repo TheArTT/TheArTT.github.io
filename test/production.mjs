@@ -40,7 +40,7 @@ try {
   await page.waitForSelector('#weapon .slot.on', { visible: true });
   await page.click('#game');
   await page.waitForFunction(() => document.pointerLockElement === document.querySelector('#game'));
-  await page.keyboard.press('p');
+  await page.keyboard.press('n');
   await page.waitForSelector('#panel .gp-points-grid', { visible: true });
   assert.equal(await page.$eval('#points-balance', element => element.textContent), '0');
   await page.waitForFunction(() => document.pointerLockElement === null);

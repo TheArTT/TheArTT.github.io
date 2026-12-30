@@ -78,8 +78,8 @@ for (let i = 0; !runner.onGround && i < 300; i++) {
   stepMovement(runner, { ...emptyInput(), right: 1 }, SIM_DT, arena);
 }
 assert(runner.onGround && runner.pos[0] < 10, 'An elevated Big Jump stays inside the arena');
-assert.equal(buildMap(loadBinds({ map: ['KeyP'] })).get('KeyP'), 'KeyM');
-assert.equal(buildMap(loadBinds({ points: ['KeyZ'] })).get('KeyZ'), 'KeyP');
+assert.equal(buildMap(loadBinds({ map: ['KeyN'] })).get('KeyN'), 'KeyM');
+assert.equal(buildMap(loadBinds({ points: ['KeyZ'] })).get('KeyZ'), 'KeyN');
 console.log('Big Jump movement, collision, fall damage, parachute and bindings passed');
 
 const browser = await puppeteer.launch({
@@ -139,7 +139,7 @@ try {
   });
   await guest.bringToFront();
   await guest.waitForFunction(() => !window.__hoptown.game.isHost && window.__hoptown.game.match.phase === 'play');
-  await guest.keyboard.press('p');
+  await guest.keyboard.press('n');
   await guest.waitForSelector('#panel .gp-item:disabled');
   assert.match(await guest.$eval('#panel', el => el.textContent), /Standard 100 · Knife 250 · Headshot 200 · Explosive 150/);
   assert.match(await guest.$eval('#panel .gp-item', el => el.textContent), /500 points/);
@@ -201,7 +201,7 @@ try {
       if (player.points !== (i + 1) * 250) throw Error('Each knife kill should award 250 points');
     }
   });
-  await guest.keyboard.press('p');
+  await guest.keyboard.press('n');
   await guest.waitForSelector('#panel .gp-item:enabled');
   await guest.keyboard.press('1');
   await guest.waitForFunction(() => document.getElementById('points-ready').textContent === 'BIG JUMP READY');
@@ -217,7 +217,7 @@ try {
       g.kill(bot, player.id, 'knife', false);
     }
   });
-  await guest.keyboard.press('p');
+  await guest.keyboard.press('n');
   await guest.waitForSelector('#panel [data-i="1"]:enabled');
   await guest.click('#panel [data-i="1"]');
   await guest.waitForFunction(() => {
@@ -249,7 +249,7 @@ try {
     player.points = 2200;
     g._sendRoster();
   });
-  await guest.keyboard.press('p');
+  await guest.keyboard.press('n');
   await guest.waitForSelector('#panel [data-i="2"]:enabled');
   for (let count = 1; count <= 10; count++) {
     await guest.keyboard.press('3');
@@ -288,7 +288,7 @@ try {
     player.points = 2700;
     g._sendRoster();
   });
-  await guest.keyboard.press('p');
+  await guest.keyboard.press('n');
   await guest.waitForSelector('#panel [data-i="3"]:enabled');
   for (let count = 1; count <= 10; count++) {
     await guest.keyboard.press('4');
@@ -333,7 +333,7 @@ try {
     player.points = 1330;
     g._sendRoster();
   });
-  await guest.keyboard.press('p');
+  await guest.keyboard.press('n');
   await guest.waitForSelector('#panel [data-i="4"]:enabled');
   await guest.keyboard.press('5');
   await guest.waitForFunction(() => document.getElementById('points-balance').textContent === '765');

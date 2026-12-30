@@ -1757,7 +1757,7 @@ export class Game {
       this.setPanel(this.panelOpen && this.panelOpen !== 'points' ? null : want);
       if (this.plant && !want) this.hud.notice('BUY MENU ONLY DURING BUY TIME');
     }
-    if (pressed.has('KeyP')) this.setPanel(this.panelOpen === 'points' ? null : 'points');
+    if (pressed.has('KeyN')) this.setPanel(this.panelOpen === 'points' ? null : 'points');
     const shopping = this.panelOpen === 'points';
     if (shopping) keys = new Set();
     if (this.panelOpen === 'buy' && (!this.plant || this.plant.ph !== 'buy')) this.setPanel(null);

@@ -2068,6 +2068,7 @@ export class Game {
     const reloading = this.time < L.reloadUntil;
     h.setVitals(L.hp, PLAYER.maxHealth, L.alive ? Math.hypot(L.ms.vel[0], L.ms.vel[2]) : 0, this.plant ? (L.alive ? (L.armour || 0) : (L.inv ? L.inv.armour : 0)) : null);
     h.setSpeedBoost(speedBoostLeft);
+    h.setDeadpool(this._pointEffectLeft(L, DEADPOOL));
     h.setWeapon(L.weapon, W.name, L.mag[L.weapon] ?? 0, W.mag, reloading, this._reloadProgress(L));
     const blinkActive = this.blinkEnabled && !!(L.blink && !L.blink.dead);
     h.setAbilities({

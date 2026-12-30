@@ -8,7 +8,7 @@
 <meta name="description" content="Hoptown: a fast-movement browser arena shooter. Bunny hop, slide, blink and frag your friends.">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/hoptown-icon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/hoptown-icon-180.png">
-<link rel="stylesheet" href="style.css?v=extra-speed-1">
+<link rel="stylesheet" href="style.css?v=deadpool-hud">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -196,7 +196,8 @@
         </div>
         <div id="streak"><span class="flame"></span><div><small>STREAK</small><b id="streak-n">0</b></div></div>
         <div id="money" style="display:none"></div>
-        <div id="speed-boost"></div>
+        <div id="speed-boost" class="hud-boost"></div>
+        <div id="deadpool-boost" class="hud-boost"></div>
       </div>
       <div id="vitals">
         <div class="hp-row"><span class="plus" aria-hidden="true">+</span><b id="hp-num">100</b><span class="spd"><b id="speed">0.0</b> m/s</span></div>
@@ -291,6 +292,6 @@
 </div>
 
 <noscript>Hoptown needs JavaScript and WebGL.</noscript>
-<script type="module" src="dist/game.js?v=points-deadpool"></script>
+<script type="module" src="dist/game.js?v=deadpool-hud"></script>
 </body>
 </html>

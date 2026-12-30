@@ -143,6 +143,10 @@ export class Hud {
     this._set('speed-boost', 'text', seconds > 0 ? `${EXTRA_SPEED.multiplier}× SPEED · ${Math.ceil(seconds)}s` : '');
   }
 
+  setDeadpool(seconds) {
+    this._set('deadpool-boost', 'text', seconds > 0 ? `DEADPOOL · ${Math.ceil(seconds)}s` : '');
+  }
+
   setAbilities(a) {
     $('parachute').toggleAttribute('hidden', !a.parachuting);
     // grenades

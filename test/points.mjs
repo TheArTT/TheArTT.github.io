@@ -372,6 +372,14 @@ try {
     return card?.disabled && card.textContent.includes('Active') &&
       document.getElementById('points-balance').textContent === '200';
   });
+  assert.match(await guest.$eval('#deadpool-boost', el => el.textContent), /^DEADPOOL · (?:1[012]|[1-9])s$/);
+  await guest.waitForSelector('#speed-boost', { visible: true });
+  await guest.waitForSelector('#deadpool-boost', { visible: true });
+  assert(await guest.evaluate(() => {
+    const badge = document.getElementById('deadpool-boost').getBoundingClientRect();
+    const vitals = document.getElementById('vitals').getBoundingClientRect();
+    return badge.left >= vitals.left && badge.right <= vitals.right && badge.bottom <= vitals.top;
+  }));
   await guest.evaluate(() => {
     const g = window.__hoptown.game;
     const p = g.local;
@@ -387,10 +395,14 @@ try {
     g.damage(p, 6, p.id, 'grenade', false);
     g.update(0.1);
     if (Math.abs(p.hp - 95.2) > 1e-8) throw Error('Deadpool should resume healing after reaching 100 HP');
+    grant.until = performance.now() / 1000 + 4.5;
+    g.update(0);
+    if (document.getElementById('deadpool-boost').textContent !== 'DEADPOOL · 5s') throw Error('The Deadpool badge should show the remaining seconds');
     grant.until = performance.now() / 1000 - 1;
     g.update(0.1);
     if (Math.abs(p.hp - 95.2) > 1e-8) throw Error('Deadpool should stop healing after expiry');
   });
+  await guest.waitForSelector('#deadpool-boost', { hidden: true });
   await guest.keyboard.press('Escape');
   await guest.waitForSelector('#panel', { hidden: true });
 
